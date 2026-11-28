@@ -44,6 +44,7 @@ berbeda. Setiap perubahan harus dibuat dua kali.
 - Panel baki memakai builder ringkas (460 px), desktop memakai builder lebar
   (sidebar + konten). Mereka memakai **model yang sama**, hanya *layout* berbeda.
 - Hapus duplikasi data-access; satu fungsi `load_memory()`, satu `save_memory()`.
+- **Acuan visual:** `design/new-ui-proposal/unified-surfaces-flow.png`.
 
 ### R2 — Satu jalur navigasi kanonik untuk "detail"
 **Masalah:** Dari panel baki, buka kartu memori → halaman `memory_one` **di dalam
@@ -60,6 +61,7 @@ Alur "detail" punya dua jalur berbeda.
   yang sama**, hanya di-mount ke wadah yang berbeda.
 - Tambahkan tes: dari setiap permukaan, membuka detail memori selalu berakhir pada
   model yang sama.
+- **Acuan visual:** `design/new-ui-proposal/detail-navigation-flow.png`.
 
 ### R3 — Pisahkan "navigasi utama" dari "daftar lebih banyak"
 **Masalah:** Panel memiliki segmen navigasi (Orb / Riwayat / Memori / Alat /
@@ -75,6 +77,7 @@ Gestur) — mereka tersembunyi di `more`. Flow discoverability buruk.
 - Setiap segmen membuka daftar halaman dalam kelompoknya (gulir). Ini mengubah
   `more` dari daftar rawak menjadi struktur berkelompok yang bisa dipahami.
 - `page_registry.py` sudah punya urutan; tambahkan kolom **kelompok** ke registry.
+- **Acuan visual:** `design/new-ui-proposal/grouped-navigation-panel.png`.
 
 ### R4 — Alur padaboarding yang koheren dengan kemajuan
 **Masalah:** `core/onboarding.py` sudah punya 4 langkah, tetapi layar
@@ -106,6 +109,7 @@ memiliki navigasi sidebar yang tidak punya konsep "kembali" yang seragam.
   dipakai panel dan workspace: push/pop/replace/reset.
 - Tombol **Kembali** ada di kedua permukaan dan mengikuti riwayat yang sama.
 - Tes: setiap permukaan merespons Kembali dengan perilaku yang sama.
+- **Acuan visual:** `design/new-ui-proposal/navigation-history-flow.png`.
 
 ---
 
@@ -125,6 +129,7 @@ manual (catatan `00-principles.md`). Aturan ini tidak ditegakkan.
   `ui/pages_*.py` dan `ui/desktop_*.py`; gagal jika ada angka yang bukan token.
 - Konversi per file, prioritas halaman yang paling sering berubah (memory, tools,
   security).
+- **Acuan visual:** `design/new-ui-proposal/token-enforcement-flow.png`.
 
 ### R7 — Jadikan token warna **satu penulis**
 **Masalah:** Warna hidup di `ui/theme.py` (class `C`), `ui/tray_theme.py` (`PALETTES`),
@@ -137,6 +142,7 @@ dan `ui/tokens.py`. Tiga sumber untuk satu hal.
   `theme.C` dan `tray_theme.PALETTES`. `theme.py` dan `tray_theme.py` hanya membaca.
 - Tambahkan **palet `high-contrast`** (R21) ke sumber ini.
 - Tes: setiap warna di `theme.C` dan `PALETTES` bernilai sama dengan `palette.py`.
+- **Acuan visual:** `design/new-ui-proposal/palette-source-flow.png`.
 
 ### R8 — Satu set komponen bersama yang dibaca, bukan digambar ulang
 **Masalah:** Saklar, pil, segmen, kartu digambar ulang di banyak halaman.
@@ -148,6 +154,7 @@ dan `ui/tokens.py`. Tiga sumber untuk satu hal.
   `ui/components.py` (sudah ada sebagian) dan **gunakan di semua halaman**.
 - Halaman `ui/pages_*.py` dan `ui/desktop_*.py` harus memakai builder ini.
 - Hapus implementasi lokal yang duplikat.
+- **Acuan visual:** `design/new-ui-proposal/shared-components-sheet.png`.
 
 ### R9 — Sinkronkan skema dua tema (gelap/terang) sebagai properti, bukan halaman
 **Masalah:** `02-screens.md` sudah merekomendasikan tema terang menjadi **properti
@@ -161,6 +168,7 @@ panel**, bukan halaman. Registry masih punya halaman `light` (board 18).
 - Hapus halaman `light` dari registry, atau jadikan hanya **pratinjau** yang dibuka
   dari halaman Brand.
 - Header segmen tema berlaku ke seluruh panel langsung.
+- **Acuan visual:** `design/new-ui-proposal/theme-switcher-panel.png`.
 
 ### R10 — Penomor dan hierarki teks yang konsisten
 **Masalah:** Token sudah mendefinisikan 6 peran / 5 ukuran. Tetapi implementasi masih
@@ -172,6 +180,7 @@ mencampur 10, 10.5, 11, 11.5, 12 px (catatan lama `00-principles.md`).
 - Pakai token teks secara ketat; hapus ukuran intermediate.
 - Tambahkan tes yang memvalidasi **hanya** ukuran token yang muncul di stylesheet
   dan paint.
+- **Acuan visual:** `design/new-ui-proposal/type-scale-sheet.png`.
 
 ---
 
@@ -189,6 +198,7 @@ tetapi beberapa halaman masih menulis angka mati dan tidak semua isi bisa diguli
 - Gunakan `QScrollArea` yang sudah dipasang di `_build()`; pastikan widget dalam
   scroll bersifat *resizable* dan isi tidak mati pada tinggi tertentu.
 - Token spacing (S5 tepi 24 px desktop, S7, S8) dipakai konsisten.
+- **Acuan visual:** `design/new-ui-proposal/desktop-page-framework.png`.
 
 ### R12 — Dashboard "Ruang kerja" sebagai pusat yang hidup
 **Masalah:** `_dashboard()` di `desktop_navigation.py` adalah kumpulan kartu statis +
@@ -249,6 +259,7 @@ berkas, dan "susun jendela" memiliki perilaku berbeda.
   jika kosong (sudah ada di analisis — dipertahankan).
 - Pencarian berkas: nyatakan batasannya (hanya nama berkas di Documents/Downloads/
   Desktop, bukan bahasa alami) di keterangan.
+- **Acuan visual:** `design/new-ui-proposal/tools-panel.png`.
 
 ### R16 — Halaman Keamanan: unifikasi tingkat risiko + verifikasi suara
 **Masalah:** Keamanan ada di panel (`pages_admin`/`desktop_security`) dan menggelar
@@ -262,7 +273,8 @@ tiga tingkat risiko, switch vision, konfirmasi. Mode tamu dihapus. Verifikasi su
   switch vision layar/kamera, log aktivitas, **kartu Verifikasi Suara**.
 - Verifikasi suara: permukaan pendaftaran (rekam N sampel + meter level + playback
   cek), status chip "Terverifikasi", keadaan orb "verify". Sampel disimpan **lokal**.
-- **Acuan visual:** `design/new-ui-proposal/voice-verification.png`.
+- **Acuan visual:** `design/new-ui-proposal/voice-verification.png` dan
+  `design/new-ui-proposal/security-panel.png`.
 - Tulis batasan: switch vision hanya mencakup jalur yang dinyatakan, bukan sandbox
   global.
 
@@ -285,6 +297,7 @@ dihapus menyembunyikan kekurangan.
   mati yang menggoda.
 - Daftar gap (`design/new-ui-proposal-ANALISIS.md` §4) menjadi **sumber**: setiap
   baris harus muncul sebagai `absent_slot` di permukaan yang relevan.
+- **Acuan visual:** `design/new-ui-proposal/absent-slots-panel.png`.
 
 ### R18 — Health / Status panel (observabilitas)
 **Masalah:** `tools_diag.py` ada, tetapi pengguna tidak melihat kondisi aplikasi
@@ -327,6 +340,7 @@ dihapus menyembunyikan kekurangan.
 - Tombol **Enter** untuk utama, **Esc** untuk tutup (sudah ada di beberapa —
   diperluas ke semua).
 - Tes: setiap kontrol bisa dijangkau dan di-trigger lewat keyboard.
+- **Acuan visual:** `design/new-ui-proposal/keyboard-navigation-panel.png`.
 
 ### R21 — Palet kontras tinggi sebagai properti panel
 **Masalah:** `PALETTES` punya dark/light; kontras tinggi sudah diimplementasi
@@ -338,6 +352,7 @@ dihapus menyembunyikan kekurangan.
 - Sakelar tema **tiga keadaan**: gelap / terang / kontras tinggi, berlaku ke seluruh
   panel dan workspace dari satu sumber palette (R7).
 - Validasi kontras WCAG AA (sudah lolos) untuk ketiganya; tambahkan tes.
+- **Acuan visual:** `design/new-ui-proposal/high-contrast-panel.png`.
 
 ### R22 — Kurangi gerak (reduce motion) yang benar-benar diterapkan
 **Problema:** Toggle "kurangi gerak" ada, tetapi di beberapa permukaan gerak dekoratif
@@ -349,6 +364,7 @@ masih muncul.
 - Pasang `reduced_motion` ke **semua** animasi: orb, voice overlay, toast,
   command bar.
 - Tes: dengan reduce motion aktif, tidak ada animasi berjalan.
+- **Acuan visual:** `design/new-ui-proposal/reduce-motion-diagram.png`.
 
 ---
 
@@ -389,6 +405,54 @@ beberapa gap akan tertutup.
 - Setiap slot yang masih kosong tetap tercatat dan muncul sebagai `absent_slot`.
 
 ---
+
+## Acuan visual tambahan (halaman sistem desain)
+
+Mockup tambahan untuk halaman dan keadaan dari sistem desain (`docs/design/02-screens.md`
+dan keadaan khusus `NEW-UI-DESIGN.md`) yang akan direfaktor, sebagai acuan visual
+pendukung:
+
+| Mockup | Halaman / Keadaan | Kegunaan |
+|---|---|---|
+| `memory-detail-panel.png` | Detail memori (board 10) | Satu fakta dengan konteks; sumber yang tidak ada ditulis jujur |
+| `plugins-panel.png` | Plugin (board 16) | Daftar plugin + toggle; sinkron ponsel/kode pasangan sebagai slot absent |
+| `help-panel.png` | Bantuan (board 13) | Daftar topik bantuan + pratinjau jawaban yang tidak tersedia |
+| `gestures-panel.png` | Gestur (board 19) | Daftar gestur + arti + status "ubah belum ada" |
+| `brand-orb-status-sheet.png` | Brand & status orb (board 20/21) | Lembar spesifikasi: swatch palet + empat status orb via siluet |
+| `risk-confirmation-banner.png` | Konfirmasi risiko (14a) | Banner persetujuan dua tahap, default Batal, ikon amber |
+| `focus-idle-states.png` | Fokus & Senyap (05a/05b) | Dua keadaan ambient: toast ditahan saat fokus, orb memudar saat senyap |
+| `mic-consent-screen.png` | Izin mikrofon (board 7/12) | Layar izin mik sekali, kalimat privasi, saklar + Izinkan/Nanti |
+| `accessibility-full-panel.png` | Aksesibilitas penuh (board 15) | Bahasa, ukuran teks, kontras, gerak, gestur — satu halaman |
+| `history-undo-panel.png` | Riwayat + Urungkan (08a) | Daftar urungkan sesi + aksi undo pada item terbaru |
+| `toast-states.png` | Toast (keadaan notifikasi) | Tiga keadaan toast: normal, ditahan saat fokus, error |
+| `light-theme-permissions.png` | Izin tema terang (board 18) | Halaman izin dalam palet terang — verifikasi visual board 18 |
+| `avatar-expressions-sheet.png` | Wajah/avatar (komponen) | Lima ekspresi asisten: idle, listening, speaking, thinking, error |
+| `routine-builder-panel.png` | Builder rutinitas (R14) | Input bahasa alami → pratinjau jadwal tersusun → simpan |
+| `voice-verification-registration.png` | Verifikasi suara — pendaftaran (R16) | Keadaan rekam: orb + meter level + sampel ke-n dari N |
+| `form-fill-review-panel.png` | Isi form tinjau dulu (board 13) | URL + nilai + pratinjau plan → "Tinjau & terapkan" |
+| `window-tiling-panel.png` | Susun jendela (board 12 gap) | UI tiga thumbnail + kalimat jujur: preferensi tersimpan, belum memindahkan jendela OS |
+| `plugin-permission-dialog.png` | Tinjau izin plugin (R16/R17) | Dialog izin per plugin sebelum aktivasi; bukan sandbox |
+| `phone-pairing-panel.png` | Kode pasangan ponsel (board 16) | Kode satu-kali-pakai + tombol buat kode/pasang/putus |
+| `health-diagnostics-panel.png` | Health — diagnostics berjalan (R18) | Keadaan menjalankan diagnostics: status + hasil per cek |
+| `chat-main-surface.png` | Percakapan utama (board 1) | Orb + bubble obrolan + empat kartu aksi cepat + kolom perintah |
+| `command-bar-suggestion-menu.png` | Command bar — menu saran (board 2) | Dropdown saran yang hanya mengisi draf, tidak mengirim |
+| `dictation-read-screen-panel.png` | Dikte & baca layar (board 13) | Kartu dikte aktif + kartu baca layar jujur (belum tersedia) |
+| `memory-empty-state-panel.png` | Memori — keadaan kosong | Slot kosong jujur + "Tambah memori" |
+| `command-bar-states.png` | Command bar — keadaan kosong & gagal (board 2) | Dua keadaan: tanpa hasil + kirim gagal dengan tombol coba lagi |
+| `routine-detail-panel.png` | Detail rutinitas (R14) | Satu rutinitas: jadwal, saklar jeda, perintah, status, ubah/hapus |
+| `screenshot-capture-panel.png` | Tangkapan layar (board 12) | Pratinjau tangkapan + aksi simpan/anotasi/salin |
+| `light-theme-routines-panel.png` | Rutinitas tema terang (board 17) | Varian tema terang dari halaman rutinitas |
+| `voice-mode-overlay.png` | **Refaktor** — Mode suara (board 4) | Overlay penuh: glow tepi, orb kaca, pil transkrip, bar level, footer jujur |
+| `gesture-control-panel.png` | **Refaktor** — Kontrol gestur (board 3) | Tile kamera + kerangka 21 sendi + pil gestur + kalimat jujur opt-in |
+| `screen-reader-panel.png` | Baca layar (board 13, fitur baru) | Pratinjau region + hasil teks + status vision + kalimat jujur |
+| `tray-panel-main.png` | **Refaktor** — Panel baki utama (board 5) | Segmentasi berkelompok + kartu aksi 2 kolom + percakapan + perintah |
+| `desktop-modules-panel.png` | Ruang kerja — Modul (desktop) | Sidebar + status perangkat + kisi modul inti |
+| `desktop-settings-panel.png` | Ruang kerja — Pengaturan (desktop) | Sidebar + daftar pengaturan + segmen tema |
+| `desktop-welcome-panel.png` | Ruang kerja — Panduan awal (desktop) | Orb besar + langkah-langkah mulai + tombol buka |
+| `face-bubble-overlay.png` | **Refaktor** — Wajah melayang (face bubble, opt-in) | Bubble wajah melayang di desktop dengan glow, mode opt-in |
+| `phone-pairing-flow.png` | Pairing device phone (R16/board 16) | Alur lengkap: kode satu-kali-pakai + perangkat terpasang + lanjut di ponsel |
+| `remote-jarvis-dashboard.png` | Remote Jarvis (dashboard jarak jauh) | Dashboard ponsel: orb, status sesi, aksi cepat, kolom perintah jarak jauh |
+| `tray-panel-full.png` | Panel baki utama (board 5, lengkap) | Panel 460×660 utuh: segmen kelompok + kartu aksi + percakapan + indikator + perintah |
 
 ## Urutan implementasi yang disarankan (bagi Python Developer)
 
