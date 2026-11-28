@@ -387,27 +387,37 @@ def build_gestures(panel, page) -> None:
 def build_consent(panel, page) -> None:
     """Board 7: the four-step onboarding ladder, transcribed from `b07()`.
 
-    FOUR 97x4 SEGMENTS AT y=74. The artboard draws a four-step onboarding
-    ("Langkah 2 dari 4") — welcome, microphone consent, presence mode, and a
-    summary. Each step has its own content in the card and its own controls
-    at the bottom; the step indicator shows where the flow is.
+    FOUR SEGMENTS AT y=74. The artboard draws a four-step onboarding
+    ("Langkah 2 dari 4") — presence mode, microphone consent, the optional
+    voice verification, and a summary (R4's order). Each step has its own
+    content in the card and its own controls at the bottom; the step
+    indicator shows where the flow is.
+
+    THE PROGRESS TRACK'S GEOMETRY IS DERIVED FROM THE DESIGN TOKENS, not
+    retyped: the segments span the content width with S2 gaps between them,
+    so the track cannot drift from the panel's own scale.
 
     The three bottom controls are reused across the steps rather than drawn
     fresh per step, because the artboard's geometry is fixed: the deny button
     becomes "Back / Skip", the toggle becomes the presence-mode selector on
-    the presence step, and the allow button is the step's primary action.
+    the presence step (and the verify step's attempt/skip readout), and the
+    allow button is the step's primary action.
     """
     from PyQt6.QtWidgets import QLabel, QPushButton
 
+    from ui import tokens
     from ui.tray_pages import _at
 
     page.hide()
     panel._pages["consent"] = page
 
-    # The four-step progress track, the step name, and the shared card.
+    # The four-step progress track, the step name, and the shared card. The
+    # segment width is what the content width leaves after the three S2 gaps.
+    seg_w = (tokens.CONTENT_W - 3 * tokens.S2) // 4
     for index in range(4):
         panel._labels[f"cn_step:{index}"] = _at(
-            page, QLabel, 24 + index * 105, 74, 97, 4, "")
+            page, QLabel, tokens.S5 + index * (seg_w + tokens.S2),
+            tokens.PROGRESS_Y, seg_w, tokens.PROGRESS_H, "")
 
     panel._labels["cn_name"] = _at(page, QLabel, 24, 110, 412, 30, "")
     panel._labels["cn_body"] = at(page, QLabel, text_box(24, 154, 12, width=412), "")

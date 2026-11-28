@@ -242,8 +242,13 @@ def paint_gestures(panel, snap) -> None:
     labels["gs_note"].setText(_t("ui.page.gestures.note"))
 
 def paint_consent(panel, snap) -> None:
-    """Board 7: the four-step onboarding ladder, painted from the panel's flow."""
-    from core.onboarding import MIC, PRESENCE, WELCOME, Onboarding
+    """Board 7: the four-step onboarding ladder, painted from the panel's flow.
+
+    R4: the ladder is presence → mic → verify → done. The step line states the
+    flow's own total, the four segments fill as the ladder advances, and each
+    step's card and controls are the artboard's own — reused, not redrawn.
+    """
+    from core.onboarding import MIC, PRESENCE, VERIFY, Onboarding
 
     labels = _labels(panel)
     flow = getattr(panel, "_onboarding", None) or Onboarding.start()
@@ -264,16 +269,8 @@ def paint_consent(panel, snap) -> None:
         labels[f"cn_step:{seg}"].setStyleSheet(
             f"background:{accent if lit else idle};border-radius:2px;")
 
-    panel._buttons["cn_toggle"].setVisible(step == PRESENCE)
-    if step == MIC:
-        labels["cn_when"].setText(_t("ui.page.consent.mic.when"))
-        labels["cn_what_header"].setText(_t("ui.page.consent.what"))
-        for i in range(3):
-            labels[f"cn_point:{i}"].setText(_t(f"ui.page.consent.point{i + 1}"))
-        labels["cn_ack"].setText(_t("ui.page.consent.ack"))
-        panel._buttons["cn_allow"].setText(_t("ui.page.consent.next"))
-        panel._buttons["cn_deny"].setText(_t("ui.page.consent.back"))
-    elif step == PRESENCE:
+    panel._buttons["cn_toggle"].setVisible(step in (PRESENCE, VERIFY))
+    if step == PRESENCE:
         labels["cn_when"].setText(_t("ui.page.consent.presence.body"))
         labels["cn_what_header"].setText("")
         for i in range(3):
@@ -284,21 +281,30 @@ def paint_consent(panel, snap) -> None:
             _t("ui.page.consent.presence.selected", mode=_t(f"ui.page.consent.presence.{mode_key}"))
             if mode_key else _t("ui.page.consent.presence.pick"))
         panel._buttons["cn_allow"].setText(_t("ui.page.consent.next"))
-        panel._buttons["cn_deny"].setText(_t("ui.page.consent.back"))
-    elif step == WELCOME:
-        for i in range(3):
-            labels[f"cn_point:{i}"].setText("")
-        labels["cn_when"].setText("")
-        labels["cn_what_header"].setText("")
-        labels["cn_ack"].setText("")
-        panel._buttons["cn_allow"].setText(_t("ui.page.consent.next"))
         panel._buttons["cn_deny"].setText(_t("ui.page.consent.skip"))
+    elif step == MIC:
+        labels["cn_when"].setText(_t("ui.page.consent.mic.when"))
+        labels["cn_what_header"].setText(_t("ui.page.consent.what"))
+        for i in range(3):
+            labels[f"cn_point:{i}"].setText(_t(f"ui.page.consent.point{i + 1}"))
+        labels["cn_ack"].setText(_t("ui.page.consent.ack"))
+        panel._buttons["cn_allow"].setText(_t("ui.page.consent.next"))
+        panel._buttons["cn_deny"].setText(_t("ui.page.consent.back"))
+    elif step == VERIFY:
+        labels["cn_when"].setText(_t("ui.page.consent.verify.when"))
+        labels["cn_what_header"].setText(_t("ui.page.consent.what"))
+        for i in range(3):
+            labels[f"cn_point:{i}"].setText(_t(f"ui.page.consent.verify.point{i + 1}"))
+        labels["cn_ack"].setText(_t("ui.page.consent.verify.ack"))
+        panel._buttons["cn_allow"].setText(_t("ui.page.consent.verify.next"))
+        panel._buttons["cn_deny"].setText(_t("ui.page.consent.back"))
     else:  # done: the summary reads the record back.
         labels["cn_when"].setText("")
         labels["cn_what_header"].setText(_t("ui.page.consent.done.name"))
         mode = flow.presence_mode
         lines = [_t("ui.page.consent.summary.mic"),
                  _t("ui.page.consent.presence.selected", mode=_t(f"ui.page.consent.presence.{mode}")) if mode else _t("ui.page.consent.presence.pick"),
+                 _t("ui.page.consent.summary.verify"),
                  _t("ui.page.consent.summary.note")]
         for i in range(3):
             labels[f"cn_point:{i}"].setText(lines[i])

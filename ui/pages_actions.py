@@ -211,17 +211,13 @@ def _finish_onboarding(shell, flow, message: str) -> None:
 def onboard_next(shell: "AmbientShell") -> bool:
     """Board 7: advance the onboarding ladder to the next step."""
     from actions.onboarding import answer_step
+    from core.onboarding import DONE, MIC, PRESENCE, VERIFY
 
     panel, flow = _onboarding_state(shell)
     if flow is None:
         return False
     step = flow.current
-    if step == "mic":
-        # The stored consent flag is not enforced by the audio runtime and is
-        # not an OS permission. This informational step must not write it.
-        _finish_onboarding(shell, flow.answer(False), "")
-        return True
-    if step == "presence":
+    if step == PRESENCE:
         picked = getattr(panel, "_onboarding_picked", None) if panel else None
         if not picked:  # never record a default the user did not choose
             _say(shell, _t("ui.page.consent.presence.pick"))
@@ -233,14 +229,47 @@ def onboard_next(shell: "AmbientShell") -> bool:
             return False
         _finish_onboarding(shell, flow.answer(str(picked)), "")
         return True
-    else:
+    if step == MIC:
+        # The stored consent flag is not enforced by the audio runtime and is
+        # not an OS permission. This informational step must not write it.
+        _finish_onboarding(shell, flow.answer(False), "")
+        return True
+    if step == VERIFY:
+        # The verification surface (R18) is not built yet: a "verify now"
+        # cannot complete, so the step stays open and says so. The skip path
+        # is the honest way past an optional step that does not exist yet.
         checked = panel._buttons.get("cn_toggle") if panel else None
-        decision = {"welcome": "next", "done": "finish",
-                    "mic": bool(checked and checked.isChecked())}.get(step)
-    new_flow, ok = answer_step(flow, decision)
-    if ok:
-        _finish_onboarding(shell, new_flow, "")
-    return ok
+        decision = bool(checked and checked.isChecked())
+        new_flow, ok = answer_step(flow, decision)
+        if ok:
+            _finish_onboarding(shell, new_flow, "")
+        else:
+            _say(shell, _t("ui.page.consent.verify.unavailable"))
+        return ok
+    if step == DONE:
+        new_flow, ok = answer_step(flow, "finish")
+        if ok:
+            _finish_onboarding(shell, new_flow, "")
+            _enter_desktop_after_onboarding(shell)
+        return ok
+    return False
+
+
+def _enter_desktop_after_onboarding(shell: "AmbientShell") -> None:
+    """R4: the summary's last act is entering the desktop, not closing the panel.
+
+    The onboarding is a gate, not the product: after the user confirms the
+    summary, the workspace opens so the first thing they see is the app they
+    just set up. A failure to open is reported, never raised — the flow itself
+    already recorded everything that was decided.
+    """
+    try:
+        from ui.design_workspace import open_workspace
+
+        if not open_workspace(shell):
+            _say(shell, _t("ui.page.consent.desktop_unavailable"))
+    except Exception as e:                       # noqa: BLE001
+        _say(shell, _t("ui.page.consent.desktop_unavailable"))
 
 
 def onboard_back(shell: "AmbientShell") -> bool:
@@ -258,19 +287,31 @@ def onboard_back(shell: "AmbientShell") -> bool:
 
 def onboard_toggle(shell: "AmbientShell") -> bool:
     """Board 7: the presence-mode selector on the presence step."""
-    from core.onboarding import PRESENCE
+    from core.onboarding import PRESENCE, VERIFY
 
     panel, flow = _onboarding_state(shell)
-    if flow is None or flow.current != PRESENCE:
+    if flow is None:
         return False
-    modes = ("active", "focus", "quiet")
-    current = getattr(panel, "_onboarding_picked", None) or "active"
-    idx = modes.index(current) if current in modes else 0
-    picked = modes[(idx + 1) % len(modes)]
-    panel._onboarding_picked = picked
-    panel._labels["cn_ack"].setText(_t("ui.page.consent.presence.selected",
-                                       mode=_t(f"ui.page.consent.presence.{picked}")))
-    return True
+    if flow.current == PRESENCE:
+        modes = ("active", "focus", "quiet")
+        current = getattr(panel, "_onboarding_picked", None) or "active"
+        idx = modes.index(current) if current in modes else 0
+        picked = modes[(idx + 1) % len(modes)]
+        panel._onboarding_picked = picked
+        panel._labels["cn_ack"].setText(_t("ui.page.consent.presence.selected",
+                                           mode=_t(f"ui.page.consent.presence.{picked}")))
+        return True
+    if flow.current == VERIFY:
+        # The optional verify step's toggle mirrors the attempt/skip choice;
+        # the surface is not built yet, so the readout says what choosing it
+        # would attempt rather than claiming a verification.
+        button = panel._buttons.get("cn_toggle")
+        checked = bool(button and button.isChecked())
+        panel._labels["cn_ack"].setText(
+            _t("ui.page.consent.verify.attempt") if checked
+            else _t("ui.page.consent.verify.skip"))
+        return True
+    return False
 
 
 def language_set(shell: "AmbientShell", code: str) -> bool:
