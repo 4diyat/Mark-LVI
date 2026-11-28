@@ -61,11 +61,13 @@ class MemoryCard(QFrame):
         self.details.setObjectName('memoryDetails')
         self.details.setTextFormat(Qt.TextFormat.PlainText)
         self.details.setWordWrap(True)
+        # R13: the detail shows ONLY what the store records. Source and
+        # confidence are not kept anywhere, so their rows are NOT drawn — a
+        # "Sumber: —" line would fabricate a field the store does not have.
         self.details.setText(_t('ui.workspace.memory_details',
                                 field_name=str(entry.key or ''),
                                 value=str(entry.value or ''),
-                                updated=str(entry.updated or _t('ui.workspace.unknown')),
-                                unknown=_t('ui.workspace.unknown')))
+                                updated=str(entry.updated or _t('ui.workspace.unknown'))))
         self.details.hide()
         layout.addWidget(self.details)
         self.delete = QPushButton(_t('ui.workspace.forget_one'))
@@ -115,6 +117,10 @@ class MemoryPage(QWidget):
         self.memory_count = heading(_t('ui.workspace.unknown'), 'workspaceCount')
         header = desktop_head(heading(_t('ui.workspace.memory_title'), 'desktopHeading'))
         header.addWidget(self.memory_count)
+        self.refresh_button = QPushButton(_t('ui.workspace.refresh'))
+        self.refresh_button.setObjectName('workspaceButton')
+        self.refresh_button.clicked.connect(self.refresh)
+        header.addWidget(self.refresh_button)
         body = QVBoxLayout()
         body.setSpacing(tokens.S3)
         description = heading(_t('ui.workspace.memory_description'), 'desktopMuted')
@@ -127,15 +133,14 @@ class MemoryPage(QWidget):
         self.list_layout.setSpacing(tokens.S3)
         body.addLayout(self.list_layout)
         actions = QHBoxLayout()
-        self.refresh_button = QPushButton(_t('ui.workspace.refresh'))
-        self.refresh_button.setObjectName('workspaceButton')
-        self.refresh_button.clicked.connect(self.refresh)
-        actions.addWidget(self.refresh_button)
+        self.add_button = QPushButton(_t('ui.workspace.memory_add'))
+        self.add_button.setObjectName('workspaceButton')
+        self.add_button.clicked.connect(self.confirm_add)
+        actions.addWidget(self.add_button)
         actions.addStretch()
-        self.clear_button = QPushButton(_t('ui.workspace.clear_unavailable'))
-        self.clear_button.setObjectName('workspaceButton')
-        self.clear_button.setEnabled(False)
-        self.clear_button.setToolTip(_t('ui.workspace.clear_explanation'))
+        self.clear_button = QPushButton(_t('ui.workspace.clear_all'))
+        self.clear_button.setObjectName('danger')
+        self.clear_button.clicked.connect(self.confirm_clear_all)
         actions.addWidget(self.clear_button)
         desktop_frame(self, head=header, body=body, actions=actions)
 
@@ -251,4 +256,128 @@ class MemoryPage(QWidget):
         elif not result:
             self.status.setText(_t('ui.workspace.memory_changed'))
         else:
+            self.refresh()
+
+    def confirm_add(self):
+        """R13's "Tambah memori": record one fact through the shared add.
+
+        The dialog asks for category, key and value; the write goes through
+        `remember_memory`, the ONE add both surfaces share, so the desktop
+        cannot invent a second shape of "a new memory" (R1).
+        """
+        if self._busy or self._loading:
+            return
+        from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit
+
+        dialog = QDialog(self.dialog_parent)
+        dialog.setWindowTitle(_t('ui.workspace.memory_add_title'))
+        form = QFormLayout(dialog)
+        category = QLineEdit("notes")
+        category.setObjectName('routineInput')
+        category.setMaxLength(40)
+        key = QLineEdit()
+        key.setObjectName('routineInput')
+        key.setMaxLength(80)
+        value = QLineEdit()
+        value.setObjectName('routineInput')
+        value.setMaxLength(500)
+        form.addRow(_t('ui.workspace.memory_add_category'), category)
+        form.addRow(_t('ui.workspace.memory_add_key'), key)
+        form.addRow(_t('ui.workspace.memory_add_value'), value)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                                   | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr('Simpan', 'Save'))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('Batal', 'Cancel'))
+        form.addRow(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        cat = category.text().strip() or "notes"
+        k = key.text().strip()
+        val = value.text().strip()
+        if not k or not val:
+            self.status.setText(_t('ui.workspace.memory_add_blank'))
+            return
+        self._busy = True
+        self.refresh_button.setEnabled(False)
+        self.status.setText(tr('Menyimpan…', 'Saving…'))
+        def write():
+            try:
+                from core.surface_model import remember_memory
+
+                result, error = remember_memory(cat, k, val), None
+            except Exception as exc:  # noqa: BLE001
+                result, error = False, f'{type(exc).__name__}: {exc}'
+            from ui.qt_thread import run_on_qt_thread
+            run_on_qt_thread(self.owner, lambda: self._finish_add(result, error))
+        try:
+            threading.Thread(target=write, name='workspace-memory-add', daemon=True).start()
+        except RuntimeError as exc:
+            self._finish_add(False, str(exc))
+
+    def _finish_add(self, result, error):
+        self._busy = False
+        self.refresh_button.setEnabled(True)
+        if error:
+            self.status.setText(_t('ui.workspace.memory_add_failed', error=error))
+            print(f'[JARVIS] Memory add failed: {error}')
+        elif not result:
+            self.status.setText(_t('ui.workspace.memory_add_failed',
+                                   error=_t('ui.workspace.memory_add_blank')))
+        else:
+            self.status.setText(_t('ui.workspace.memory_added'))
+            self.refresh()
+
+    def confirm_clear_all(self):
+        """R13's "Hapus semua": wipe the store behind a two-step confirm.
+
+        The confirmation is two explicit dialogs, default Cancel (R13: a
+        destructive action must not run on one click or one Enter). The wipe
+        itself goes through `clear_memory_entries`, the ONE clear-all, so the
+        panel and the desktop report the same honest count.
+        """
+        if self._busy or self._loading:
+            return
+        rows = self.memory_cards
+        if not rows:
+            self.status.setText(_t('ui.workspace.memory_empty'))
+            return
+        from ui.desktop_confirm import confirm_twice
+        if not confirm_twice(
+                self.dialog_parent, _t('ui.workspace.clear_title'),
+                _t('ui.workspace.clear_confirm'),
+                _t('ui.workspace.clear_final_title'),
+                _t('ui.workspace.clear_confirm'),
+                tr('Hapus semua', 'Delete all'), tr('Batal', 'Cancel')):
+            return
+        self._busy = True
+        self.refresh_button.setEnabled(False)
+        for card in self.memory_cards:
+            card.delete.setEnabled(False)
+        self.status.setText(tr('Menghapus…', 'Deleting…'))
+        def wipe():
+            try:
+                from core.surface_model import clear_memory_entries
+
+                forgotten, total = clear_memory_entries()
+                error = None
+            except Exception as exc:  # noqa: BLE001
+                forgotten, total, error = 0, 0, f'{type(exc).__name__}: {exc}'
+            from ui.qt_thread import run_on_qt_thread
+            run_on_qt_thread(self.owner, lambda: self._finish_clear(forgotten, total, error))
+        try:
+            threading.Thread(target=wipe, name='workspace-memory-clear', daemon=True).start()
+        except RuntimeError as exc:
+            self._finish_clear(0, 0, str(exc))
+
+    def _finish_clear(self, forgotten, total, error):
+        self._busy = False
+        self.refresh_button.setEnabled(True)
+        for card in self.memory_cards:
+            card.delete.setEnabled(True)
+        if error:
+            self.status.setText(_t('ui.workspace.forget_failed'))
+            print(f'[JARVIS] Memory clear failed: {error}')
+        else:
+            self.status.setText(_t('ui.workspace.clear_done',
+                                   forgotten=forgotten, total=total))
             self.refresh()

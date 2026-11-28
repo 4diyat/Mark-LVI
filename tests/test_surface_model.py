@@ -7,7 +7,9 @@ the property R1 is tested on.
 """
 import pytest
 
-from core.surface_model import MemoryEntry, forget_memory_entry, load_memory_entries
+from core.surface_model import (MemoryEntry, clear_memory_entries,
+                                forget_memory_entry, load_memory_entries,
+                                remember_memory)
 
 
 @pytest.fixture
@@ -84,3 +86,40 @@ def test_both_surfaces_hold_the_same_model_for_one_memory(store):
     panel_entries = {e.identity: e for e in pages_memory.entries()}
     desktop_entries = {e.identity: e for e in load_memory_entries()}
     assert panel_entries == desktop_entries
+
+
+def test_remember_adds_one_fact_through_the_shared_add(store):
+    """R13's ONE add: a fact written through `remember_memory` loads back."""
+    assert remember_memory("wishes", "trip", "Bali in spring") is True
+    identities = [e.identity for e in load_memory_entries()]
+    assert ("wishes", "trip") in identities
+
+
+def test_remember_refuses_a_blank_identity_or_value(store):
+    """A memory with no key or no value is refused, not stored empty."""
+    assert remember_memory("notes", "", "a value") is False
+    assert remember_memory("notes", "a key", "") is False
+    assert remember_memory("notes", "  ", "  ") is False
+    # Nothing was written.
+    assert all(e.key for e in load_memory_entries())
+
+
+def test_remember_defaults_the_category_to_notes(store):
+    assert remember_memory("", "k", "v") is True
+    assert ("notes", "k") in [e.identity for e in load_memory_entries()]
+
+
+def test_clear_forgets_every_fact_and_reports_an_honest_count(store):
+    """R13's ONE clear-all: the count returned matches what is gone."""
+    total_before = len(load_memory_entries())
+    assert total_before >= 2
+    forgotten, total = clear_memory_entries()
+    assert total == total_before
+    assert forgotten == total
+    assert load_memory_entries() == []
+
+
+def test_clear_on_an_empty_store_reports_zero(store):
+    clear_memory_entries()
+    forgotten, total = clear_memory_entries()
+    assert (forgotten, total) == (0, 0)

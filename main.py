@@ -853,6 +853,7 @@ class JarvisLive:
         # UI control surface for the voice-verification card (board 14).
         self.ui.on_voice_auth_toggle = self._ui_voice_auth_toggle
         self.ui.on_voice_auth_enroll = self._ui_voice_auth_enroll
+        self.ui.on_voice_auth_enroll_samples = self._ui_voice_auth_enroll_samples
         self.ui.on_voice_auth_delete = self._ui_voice_auth_delete
         self._ui_set_voice_auth_state(self._va_snapshot_state())
 
@@ -1135,6 +1136,23 @@ class JarvisLive:
         self._ui_set_voice_auth_state("enrolling")
         self.ui.write_log("Speak naturally — recording samples for the voiceprint.")
         return "Enrollment started — speak naturally"
+
+    def _ui_voice_auth_enroll_samples(self, samples: list[bytes]) -> str:
+        """Enrol samples the security card captured itself (R16).
+
+        The card owns the microphone for enrollment — it shows a level meter
+        and plays each sample back so the owner hears what was recorded —
+        then hands the finished PCM samples here. The engine embeds and
+        stores them locally; nothing leaves the machine.
+        """
+        samples = [s for s in (samples or []) if s]
+        if not samples:
+            return "No samples to enrol"
+        if not self._voice_auth.is_enabled():
+            return "Turn on voice verification before enrolling"
+        threading.Thread(target=self._va_run_enroll, args=(samples,),
+                         daemon=True).start()
+        return "Enrolling voiceprint"
 
     def _ui_voice_auth_delete(self) -> str:
         """Delete the voiceprint (owner-facing; confirm-gated by the UI)."""

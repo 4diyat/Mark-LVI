@@ -16,10 +16,16 @@ WHAT IT DECIDES
       construction, not by convention.
     - `load_memory_entries` is the ONE load. Both surfaces call it; neither reads
       the store directly.
+    - `remember_memory` is the ONE add. A surface that lets a person record a
+      fact (R13's "Tambah memori") writes through this, so the panel and the
+      desktop cannot invent two shapes of "a new memory".
     - `forget_memory_entry` is the ONE delete. It routes to the safe
       `forget_if_unchanged` (which refuses to delete a fact whose value changed
       since it was read), so neither surface can delete the wrong thing by
       keeping an old delete path.
+    - `clear_memory_entries` is the ONE clear-all. It forgets every fact through
+      the same safe path, one at a time, and reports how many went (R13's
+      "Hapus semua" with a two-step confirmation at the surface).
 
 WHAT IT DOES NOT DECIDE
     How a surface paints an entry. The panel draws a compact 460 px card, the
@@ -101,4 +107,47 @@ def forget_memory_entry(entry) -> bool:
         return False
 
 
-__all__ = ["MemoryEntry", "forget_memory_entry", "load_memory_entries"]
+def remember_memory(category: str, key: str, value: str) -> bool:
+    """The ONE add: record one fact through the store. Never raises.
+
+    Both surfaces that let a person write a memory (R13's "Tambah memori")
+    go through this, so the panel and the desktop cannot invent two shapes of
+    "a new memory". A blank key or value is refused: a memory with no identity
+    is the "delete the wrong row" bug in another form, because the list
+    re-sorts on every read and an empty key cannot be matched back.
+    """
+    category = str(category or "").strip() or "notes"
+    key = str(key or "").strip()
+    value = str(value or "").strip()
+    if not key or not value:
+        return False
+    try:
+        from memory import memory_manager
+
+        memory_manager.remember(key, value, category)
+        return True
+    except Exception as e:                       # noqa: BLE001
+        print(f"[JARVIS] Gagal mencatat memori — {type(e).__name__}: {e}")
+        return False
+
+
+def clear_memory_entries() -> tuple[int, int]:
+    """The ONE clear-all: forget every fact, safely, one at a time.
+
+    Returns `(forgotten, total)`. The caller surfaces this honestly — a clear
+    that lost some facts must not be reported as a clean wipe. Each forget
+    goes through `forget_memory_entry`, the same safe path a single delete
+    uses, so a fact that changed since it was read is refused rather than
+    deleted by a stale path.
+    """
+    rows = load_memory_entries()
+    total = len(rows)
+    forgotten = 0
+    for entry in rows:
+        if forget_memory_entry(entry):
+            forgotten += 1
+    return forgotten, total
+
+
+__all__ = ["MemoryEntry", "forget_memory_entry", "load_memory_entries",
+           "remember_memory", "clear_memory_entries"]

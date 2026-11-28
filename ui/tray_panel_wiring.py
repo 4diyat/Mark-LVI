@@ -492,6 +492,7 @@ def actions_for(shell: "AmbientShell") -> dict:
         # ── the board pages (ui/pages_actions.py) ────────────────────────
         "open_workspace": lambda: pages_actions.open_workspace(shell),
         "memory_forget": lambda: pages_actions.memory_forget(shell),
+        "memory_add": lambda: pages_actions.memory_add(shell),
         "memory_clear": lambda: pages_actions.memory_clear(shell),
         "routines_pause": lambda: pages_actions.routines_pause(shell),
         "routine_create": lambda: pages_actions.routine_create(shell),
@@ -596,5 +597,4 @@ __all__ = [
     "actions_for", "clear_history", "dictate", "erase_local", "export_history",
     "find_file", "open_panel", "quick_action", "screenshot", "send_command",
     "set_permission", "set_presence", "set_theme", "start_panel", "tidy_windows",
-    "toggle_panel", "undo_last",
-]
+    "toggle_panel", "undo_last"]

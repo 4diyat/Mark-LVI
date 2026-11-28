@@ -124,6 +124,7 @@ class AmbientShell:
         self.on_wake_sleep_timeout: Callable[[float], None] | None = None
         self.on_voice_auth_toggle: Callable[[bool], str] | None = None
         self.on_voice_auth_enroll: Callable[[], str] | None = None
+        self.on_voice_auth_enroll_samples: Callable[[list[bytes]], str] | None = None
         self.on_voice_auth_delete: Callable[[], str] | None = None
         self.ptt_hold: Callable[[bool], None] | None = None
         self.wake_get_state: Callable[[], dict] | None = None

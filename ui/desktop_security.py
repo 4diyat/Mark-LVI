@@ -1,9 +1,10 @@
 """Security overview backed by policy and audit data, without fake permissions."""
 import threading
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtWidgets import (QBoxLayout, QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout,
-                             QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget)
+                             QLabel, QMessageBox, QProgressBar, QPushButton, QScrollArea, QVBoxLayout,
+                             QWidget)
 
 from ui.hud_icons import icon
 from ui.hud_pages import heading, tr
@@ -143,6 +144,11 @@ class SecurityPage(QWidget):
         self.mic_help.clicked.connect(self._open_mic_help)
         mbox.addWidget(self.mic_help)
         side.addWidget(mic)
+        from ui.desktop_voice_card import VoiceVerifyCard
+        self.voice_card = VoiceVerifyCard(
+            self.shell, self.dialog_parent, self.owner,
+            on_changed=lambda: self._va_after_change())
+        side.addWidget(self.voice_card)
         side.addStretch()
         self.columns.addWidget(left, 4)
         self.columns.setAlignment(left, Qt.AlignmentFlag.AlignTop)
@@ -213,6 +219,12 @@ class SecurityPage(QWidget):
         desktop_frame(self, head=head, body=body)
         self._reset_filter([])
         self.render()
+
+    def _va_after_change(self):
+        """After a voice-auth change, re-sync the chip and the log read."""
+        self.voice_card.refresh()
+        if not self.loading:
+            self.refresh()
 
     def _update_guest(self):
         from core import guest_mode
