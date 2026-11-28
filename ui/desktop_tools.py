@@ -14,17 +14,26 @@ from ui.tray_panel_model import _t
 class ToolsPage(QWidget):
     def __init__(self, prepare_draft, open_chat):
         super().__init__()
-        self.setObjectName('desktopPage')
         self.owner = threading.get_ident()
         self.prepare_draft, self.open_chat = prepare_draft, open_chat
         self.search_view = PanelTarget()
         self.clip_running = False
         self.clip_generation = 0
         self.timer = QTimer(self); self.timer.setInterval(100); self.timer.timeout.connect(self.poll_search)
-        root = QVBoxLayout(self); root.setContentsMargins(0, 0, 0, 0)
-        self.tabs = QStackedWidget(); root.addWidget(self.tabs)
+        # R11: three-band frame — the title and the help button stay fixed;
+        # the stacked tools / help content scrolls.
+        from ui.components import desktop_frame, desktop_head
+        head = desktop_head()
+        head.addWidget(heading(tr('Alat', 'Tools'), 'desktopHeading'))
+        self.help_button = self._button(tr('Pusat bantuan', 'Help center'), self.show_help)
+        head.addWidget(self.help_button)
+        body = QVBoxLayout()
+        body.setSpacing(0)
+        self.tabs = QStackedWidget()
+        body.addWidget(self.tabs)
         self.tabs.addWidget(self._tools())
         self.tabs.addWidget(self._help())
+        desktop_frame(self, head=head, body=body)
 
     @staticmethod
     def _panel():

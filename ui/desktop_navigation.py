@@ -173,30 +173,30 @@ class DesktopWorkspace:
         self.pages = {'dashboard': self._dashboard(), 'modules': self.modules,
                       'history': self.history, 'memory': self.memory, 'security': self.security,
                       'routines': self.routines, 'tools': self.tools, 'settings': self.settings, 'welcome': self.welcome}
+        # R11: each page assembles its own three-band frame (fixed head, scrolling
+        # body, fixed actions) and owns its `QScrollArea` internally. The stack
+        # mounts the page directly — wrapping it in another `QScrollArea` would
+        # double the scroll and let the page's fixed head escape the frame.
         for page in self.pages.values():
-            scroll = QScrollArea()
-            scroll.setObjectName('desktopScroll')
-            scroll.setFrameShape(QFrame.Shape.NoFrame)
-            scroll.setWidgetResizable(True)
-            scroll.setWidget(page)
-            self.stack.addWidget(scroll)
+            self.stack.addWidget(page)
         content.addWidget(self.stack)
         root.addWidget(frame, 1)
         self.window.setStyleSheet(_STYLE)
 
     def _dashboard(self):
-        page = QWidget()
-        page.setObjectName('desktopPage')
-        box = QVBoxLayout(page)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(18)
-        box.addWidget(heading(tr('Ruang kerja', 'Workspace'), 'desktopHeading'))
+        # R11: three-band frame — the heading stays fixed, the quick-access
+        # cards and the device overview scroll, and there is no separate action
+        # band (the dashboard's controls live inside the scrolling body).
+        from ui.components import desktop_frame, desktop_head
+        head = desktop_head()
+        head.addWidget(heading(tr('Ruang kerja', 'Workspace'), 'desktopHeading'))
         description = heading(tr('Akses percakapan dan ringkasan perangkat dari satu tempat.',
                                  'Access your conversation and device overview in one place.'), 'desktopMuted')
         description.setWordWrap(True)
-        box.addWidget(description)
-        box.addSpacing(12)
-        box.addWidget(heading(tr('AKSES CEPAT', 'QUICK ACCESS'), 'desktopEyebrow'))
+        head.addWidget(description)
+        body = QVBoxLayout()
+        body.setSpacing(18)
+        body.addWidget(heading(tr('AKSES CEPAT', 'QUICK ACCESS'), 'desktopEyebrow'))
         cards = QHBoxLayout()
         cards.setSpacing(14)
         for title, description, glyph, callback in (
@@ -226,29 +226,27 @@ class DesktopWorkspace:
             for widget in (glyph_label, title_label, sub):
                 widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             cards.addWidget(card, 1)
-        box.addLayout(cards)
+        body.addLayout(cards)
         command = QPushButton(tr('Buka bar perintah', 'Open command bar'))
         command.setObjectName('workspaceButton')
         command.clicked.connect(self._open_command_bar)
         quick = QHBoxLayout(); quick.addWidget(command)
         guide = QPushButton(tr('Panduan awal', 'Getting started'))
         guide.setObjectName('workspaceButton'); guide.clicked.connect(lambda: self.navigate('welcome'))
-        quick.addWidget(guide); quick.addStretch(); box.addLayout(quick)
-        box.addSpacing(12)
-        box.addWidget(heading(tr('RINGKASAN PERANGKAT', 'DEVICE OVERVIEW'), 'desktopEyebrow'))
+        quick.addWidget(guide); quick.addStretch(); body.addLayout(quick)
+        body.addWidget(heading(tr('RINGKASAN PERANGKAT', 'DEVICE OVERVIEW'), 'desktopEyebrow'))
         metrics = QHBoxLayout()
         self.cpu = Metric('CPU')
         self.ram = Metric('RAM')
         self.ping = Metric('PING')
         for metric in (self.cpu, self.ram, self.ping):
             metrics.addWidget(metric, 1)
-        box.addLayout(metrics)
+        body.addLayout(metrics)
         info = heading(tr('CPU dan RAM dibaca dari perangkat ini. Ping tidak tersedia.',
                           'CPU and RAM are read from this device. Ping is unavailable.'), 'desktopMuted')
         info.setWordWrap(True)
-        box.addWidget(info)
-        box.addStretch(1)
-        return page
+        body.addWidget(info)
+        return desktop_frame(QWidget(), head=head, body=body)
 
     def _update_session(self):
         connected = None

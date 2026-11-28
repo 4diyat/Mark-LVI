@@ -40,7 +40,7 @@ from ui import tokens
 __all__ = [
     "card_height", "list_pitch", "row_pitch",
     "toggle_style", "pill_style", "card_style",
-    "scroll_list",
+    "scroll_list", "desktop_frame", "desktop_head",
 ]
 
 
@@ -149,3 +149,91 @@ def scroll_list(parent, *, x: int, y: int, width: int, height: int):
     layout.addStretch(1)
     viewport.setWidget(inner)
     return viewport, layout
+
+
+# ── the desktop page frame (R11) ───────────────────────────────────────────
+
+def desktop_frame(widget, *, head, body, actions=None):
+    """Assemble a desktop page into the three-band frame R11 requires.
+
+    WHAT THIS IS
+        Every desktop page is **kepala tetap → isi gulir → aksi tetap** — the
+        same discipline the 460 px panel already has (`HEAD_H` / `CONTENT_H` /
+        `ACTION_H`). Before R11 each page put its heading, its list AND its
+        buttons into one widget, and `desktop_navigation` wrapped the whole
+        thing in a single `QScrollArea`. That meant the heading scrolled away
+        with the list, and a long list carried the action buttons off the
+        screen. This builder fixes the structure once, in one place.
+
+    THE THREE BANDS
+        `head`    — a layout holding the page's fixed title band. It never
+                    scrolls.
+        `body`    — the scrolling content. `desktop_frame` wraps it in a
+                    `QScrollArea` (`setWidgetResizable(True)`, horizontal
+                    scrollbar off) so it grows and scrolls instead of being
+                    clipped at a fixed height.
+        `actions` — an optional layout for the fixed action band at the bottom.
+
+    `widget` IS THE PAGE ITSELF. A `*Page(QWidget)` subclass calls this in its
+    `__init__` instead of building one flat `QVBoxLayout`; the frame assembles
+    the three bands directly onto that widget, so the object the navigation
+    stack holds is still the page.
+
+    WHY THE SCROLL IS INSIDE THE FRAME, NOT AROUND IT
+        The page's own frame owns the scroll, so a page that grows cannot push
+        its heading or its actions off the window. `desktop_navigation` mounts
+        the page directly; it does not wrap it in another `QScrollArea`.
+
+    Qt is imported here, inside the function, for the same reason
+    `scroll_list` does it: `ui/tokens` and this module's helpers stay
+    screen-free for headless tests.
+    """
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QFrame, QScrollArea, QVBoxLayout
+
+    widget.setObjectName('desktopPage')
+    root = QVBoxLayout(widget)
+    root.setContentsMargins(0, 0, 0, 0)
+    root.setSpacing(tokens.S4)
+
+    if head is not None:
+        root.addLayout(head)
+
+    scroll = QScrollArea(widget)
+    scroll.setObjectName('desktopScroll')
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setStyleSheet("QScrollArea{background:transparent;border:none;}"
+                         "QScrollArea>QWidget>QWidget{background:transparent;}")
+    inner = QWidget(scroll)
+    inner_layout = QVBoxLayout(inner)
+    inner_layout.setContentsMargins(0, 0, 0, 0)
+    inner_layout.setSpacing(tokens.S4)
+    if body is not None:
+        inner_layout.addLayout(body)
+    inner_layout.addStretch(1)
+    scroll.setWidget(inner)
+    root.addWidget(scroll, 1)
+
+    if actions is not None:
+        root.addLayout(actions)
+    return widget
+
+
+def desktop_head(*parts):
+    """Build the fixed head band for a desktop page.
+
+    `parts` are widgets or layouts laid out horizontally, stretched left; a
+    caller that wants a title on the left and a refresh control on the right
+    passes them in that order. The head is the one band that never scrolls,
+    so a page builds it here rather than dropping its title into the scrolling
+    body where it would vanish under a long list.
+    """
+    from PyQt6.QtWidgets import QHBoxLayout
+    head = QHBoxLayout()
+    head.setContentsMargins(0, 0, 0, 0)
+    head.setSpacing(tokens.S3)
+    for part in parts:
+        head.addWidget(part, 1)
+    return head

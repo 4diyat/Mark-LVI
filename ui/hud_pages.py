@@ -126,12 +126,15 @@ class SystemCard(QFrame):
 class ModulesPage(QWidget):
     def __init__(self, on_draft, on_memory=None):
         super().__init__()
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(16)
-        outer.addWidget(heading(tr('Modul', 'Modules'), 'pageTitle'))
-        outer.addWidget(heading(tr('Ringkasan perangkat dan akses cepat ke kemampuan JARVIS.',
+        # R11: three-band frame — the heading and device summary stay fixed;
+        # the module grid scrolls.
+        from ui.components import desktop_frame, desktop_head
+        head = desktop_head()
+        head.addWidget(heading(tr('Modul', 'Modules'), 'pageTitle'))
+        head.addWidget(heading(tr('Ringkasan perangkat dan akses cepat ke kemampuan JARVIS.',
                                    'Device overview and quick access to JARVIS capabilities.'), 'muted'))
+        body = QVBoxLayout()
+        body.setSpacing(16)
         metrics = QHBoxLayout()
         self.cpu = Metric('CPU')
         self.ram = Metric('RAM')
@@ -139,8 +142,8 @@ class ModulesPage(QWidget):
         self.ping_value = self.ping.value
         for item in (self.cpu, self.ram, self.ping):
             metrics.addWidget(item, 1)
-        outer.addLayout(metrics)
-        outer.addWidget(heading(tr('MODUL INTI', 'CORE MODULES'), 'eyebrow'))
+        body.addLayout(metrics)
+        body.addWidget(heading(tr('MODUL INTI', 'CORE MODULES'), 'eyebrow'))
         grid = QGridLayout()
         grid.setSpacing(12)
         self.cards = {}
@@ -177,8 +180,8 @@ class ModulesPage(QWidget):
                 card.setEnabled(False)
             self.cards[key] = card
             grid.addWidget(card, i // 3, i % 3)
-        outer.addLayout(grid)
-        outer.addStretch()
+        body.addLayout(grid)
+        desktop_frame(self, head=head, body=body)
 
     def update_values(self, cpu, ram):
         self.cpu.set_value(cpu)

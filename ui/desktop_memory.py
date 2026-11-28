@@ -8,6 +8,7 @@ from core.detail_route import open_memory_detail
 from ui.hud_icons import icon
 from ui.hud_pages import heading, tr
 from ui.tray_panel_model import _t
+from ui import tokens
 
 
 class MemoryCard(QFrame):
@@ -107,23 +108,24 @@ class MemoryPage(QWidget):
         self.owner = threading.get_ident()
         self._loading = self._reload = self._busy = False
         self.memory_cards = []
-        box = QVBoxLayout(self)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(14)
-        header = QHBoxLayout()
-        header.addWidget(heading(_t('ui.workspace.memory_title'), 'desktopHeading'), 1)
+        # R11: the three-band frame — the title and the action buttons stay put
+        # while the list scrolls. `desktop_frame` owns the `QScrollArea`; the
+        # page is the widget the navigation stack holds.
+        from ui.components import desktop_frame, desktop_head
         self.memory_count = heading(_t('ui.workspace.unknown'), 'workspaceCount')
+        header = desktop_head(heading(_t('ui.workspace.memory_title'), 'desktopHeading'))
         header.addWidget(self.memory_count)
-        box.addLayout(header)
+        body = QVBoxLayout()
+        body.setSpacing(tokens.S3)
         description = heading(_t('ui.workspace.memory_description'), 'desktopMuted')
         description.setWordWrap(True)
-        box.addWidget(description)
+        body.addWidget(description)
         self.status = heading('', 'workspaceStatus')
         self.status.setWordWrap(True)
-        box.addWidget(self.status)
+        body.addWidget(self.status)
         self.list_layout = QVBoxLayout()
-        self.list_layout.setSpacing(10)
-        box.addLayout(self.list_layout)
+        self.list_layout.setSpacing(tokens.S3)
+        body.addLayout(self.list_layout)
         actions = QHBoxLayout()
         self.refresh_button = QPushButton(_t('ui.workspace.refresh'))
         self.refresh_button.setObjectName('workspaceButton')
@@ -135,8 +137,7 @@ class MemoryPage(QWidget):
         self.clear_button.setEnabled(False)
         self.clear_button.setToolTip(_t('ui.workspace.clear_explanation'))
         actions.addWidget(self.clear_button)
-        box.addLayout(actions)
-        box.addStretch()
+        desktop_frame(self, head=header, body=body, actions=actions)
 
     def _clear_rows(self):
         while self.list_layout.count():
