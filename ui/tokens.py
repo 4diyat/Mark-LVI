@@ -127,4 +127,24 @@ ROW_PITCH = 48 - S3                 # 36: a gesture row's content height
 # initial view and so a test can assert the arithmetic still holds.
 ROWS_VISIBLE = CONTENT_H // LIST_PITCH   # 6
 
+# ── Desktop typography ──────────────────────────────────────────────────────
+# The wide desktop workspace is a SEPARATE surface from the 460 px panel, but it
+# carried its own ad-hoc font scale — twelve sizes (10/11/12/14/15/17/18/21/
+# 22/23/24/32) for the same handful of roles. That is the same "fifteen sizes
+# for five roles" failure the panel's scale was built to stop, on the other
+# surface. This collapses it to the same role discipline: one size per role.
+#
+# The numbers are LARGER than the panel's because the desktop reads at a wider
+# physical canvas (1360x850, not a 460 px column) — but each ROLE still has
+# exactly one size, and a page never writes a pixel here either. `DESKTOP_BASE`
+# is the widget default, not a reading role: every label below overrides it.
+DESKTOP_BASE = 10        # widget default font, overridden by every role
+DESKTOP_LABEL = 11       # section eyebrow: capitals, wide tracking
+DESKTOP_META = 12        # hints, small secondary text
+DESKTOP_BODY = 14        # body copy, list rows, button labels
+DESKTOP_CARD_TITLE = 17  # card titles
+DESKTOP_BRAND = 21       # the "JARVIS" wordmark in the sidebar
+DESKTOP_DISPLAY = 24     # large numbers, subheadings, count values
+DESKTOP_HEADING = 32     # page headings
+
 __all__ = [name for name in dir() if not name.startswith("_")]

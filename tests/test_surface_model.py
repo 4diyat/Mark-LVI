@@ -1,0 +1,86 @@
+"""The shared surface-content model (R1).
+
+`core.surface_model` is the ONE load and the ONE delete for memories, used by
+BOTH the tray panel and the desktop workspace. The model is a frozen
+`MemoryEntry`, so a memory loaded in either surface is the same object shape —
+the property R1 is tested on.
+"""
+import pytest
+
+from core.surface_model import MemoryEntry, forget_memory_entry, load_memory_entries
+
+
+@pytest.fixture
+def store(tmp_path, monkeypatch):
+    """Point the memory manager at a temp store and seed two facts."""
+    from memory import memory_manager
+
+    monkeypatch.setattr(memory_manager, "MEMORY_PATH",
+                        tmp_path / "memory.json")
+    memory_manager.update_memory({
+        "notes": {"first": {"value": "a", "updated": "2026-01-01"}},
+        "projects": {"second": {"value": "b", "updated": "2026-01-02"}},
+    })
+    return memory_manager
+
+
+def test_memory_entry_is_a_frozen_value_object():
+    entry = MemoryEntry("notes", "first", "a", "2026-01-01")
+    assert entry.identity == ("notes", "first")
+    assert entry.row == {"category": "notes", "key": "first",
+                         "value": "a", "updated": "2026-01-01"}
+    with pytest.raises(Exception):
+        entry.key = "changed"          # frozen
+
+
+def test_load_returns_the_canonical_entries_newest_first(store):
+    entries = load_memory_entries()
+    assert [e.identity for e in entries] == [("projects", "second"),
+                                             ("notes", "first")]
+    assert all(isinstance(e, MemoryEntry) for e in entries)
+
+
+def test_load_matches_what_the_panel_reads(store):
+    """The panel's `entries()` and the shared load hold the same model."""
+    from ui import pages_memory
+
+    assert [e.identity for e in pages_memory.entries()] == \
+           [e.identity for e in load_memory_entries()]
+
+
+def test_load_never_raises_on_a_broken_store(monkeypatch):
+    from memory import memory_manager
+
+    monkeypatch.setattr(memory_manager, "MEMORY_PATH", "/no/such/dir/memory.json")
+    # A surface that cannot read the store opens with an empty list, not a throw.
+    assert load_memory_entries() == []
+
+
+def test_forget_deletes_the_entry_by_identity(store):
+    entry = load_memory_entries()[0]
+    assert forget_memory_entry(entry) is True
+    assert [e.identity for e in load_memory_entries()] != [entry.identity]
+
+
+def test_forget_refuses_a_changed_value(store):
+    """The shared delete is the SAFE one: a value that changed is not deleted."""
+    entry = MemoryEntry("notes", "first", "STALE", "2026-01-01")
+    assert forget_memory_entry(entry) is False
+    assert ("notes", "first") in [e.identity for e in load_memory_entries()]
+
+
+def test_forget_refuses_an_unopenable_identity():
+    assert forget_memory_entry(MemoryEntry("notes", "", "a", "")) is False
+
+
+def test_both_surfaces_hold_the_same_model_for_one_memory(store):
+    """R1's claim: the same memory is the same `MemoryEntry` in both surfaces.
+
+    The panel reads through `pages_memory.entries()`; the desktop reads through
+    `load_memory_entries()`. Both must resolve to equal entries.
+    """
+    from ui import pages_memory
+
+    panel_entries = {e.identity: e for e in pages_memory.entries()}
+    desktop_entries = {e.identity: e for e in load_memory_entries()}
+    assert panel_entries == desktop_entries

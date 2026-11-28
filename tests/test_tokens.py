@@ -232,6 +232,57 @@ def test_no_page_sets_a_text_size_from_a_literal(call):
         + "; ".join(offenders))
 
 
+# ── the desktop surface obeys the same rule ────────────────────────────────
+# The wide workspace is a separate surface from the 460 px panel, but it
+# carried its own ad-hoc font scale — twelve sizes for the same handful of
+# roles. These are the same two rules as the panel's, applied to
+# `ui/desktop_*.py`: no pixel font size written as a literal, and the desktop
+# scale itself is a coherent, ordered role set (R6 + R10).
+
+_DESKTOP_MODULES = sorted(ROOT.glob("ui/desktop_*.py"))
+
+
+def test_there_are_desktop_modules_to_check():
+    """A test that walks an empty list passes for the wrong reason."""
+    assert len(_DESKTOP_MODULES) >= 3
+
+
+def test_no_desktop_module_sets_a_font_size_from_a_literal():
+    """`font-size:14px` and `QFont(..., 14)` in a desktop page are the bug.
+
+    The desktop stylesheet used to write twelve different `font-size` values
+    inline. A page may compute a size from `tokens.DESKTOP_*` — that is the
+    point — but a literal is how the ad-hoc scale grows back.
+    """
+    offenders = []
+    for path in _DESKTOP_MODULES:
+        text = path.read_text(encoding="utf-8")
+        for m in re.finditer(r"font-size:\s*(\d+(?:\.\d+)?)\s*px", text):
+            offenders.append(f"{path.name}: font-size:{m.group(1)}px")
+        for m in re.finditer(r"QFont\([^)]*?,\s*(\d+(?:\.\d+)?)\s*\)", text):
+            offenders.append(f"{path.name}: QFont(..., {m.group(1)})")
+    assert offenders == [], (
+        "a desktop page chose its own font size; use the ui.tokens desktop "
+        "scale instead: " + "; ".join(offenders))
+
+
+def test_the_desktop_scale_is_a_coherent_role_set():
+    """One size per role, ordered, and the base is not a reading role.
+
+    The panel's scale is six roles in five sizes; the desktop's is seven
+    reading roles plus a widget base. What matters is that each ROLE has
+    exactly one size and the steps are in order — the same discipline that
+    stopped the panel's fifteen-size problem.
+    """
+    scale = [tokens.DESKTOP_LABEL, tokens.DESKTOP_META, tokens.DESKTOP_BODY,
+             tokens.DESKTOP_CARD_TITLE, tokens.DESKTOP_BRAND,
+             tokens.DESKTOP_DISPLAY, tokens.DESKTOP_HEADING]
+    assert scale == sorted(scale) and len(set(scale)) == len(scale), \
+        "desktop roles must be distinct and ordered"
+    assert tokens.DESKTOP_BASE < tokens.DESKTOP_LABEL, \
+        "the base widget font is smaller than every reading role"
+
+
 def test_the_token_module_itself_has_no_float_sizes_masquerading_as_roles():
     """Sizes are integers. A 12.5 in here would be the old habit returning."""
     for name in ("LABEL", "META", "BODY", "CARD_TITLE", "DISPLAY", "WORDMARK"):

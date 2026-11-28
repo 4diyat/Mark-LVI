@@ -184,10 +184,11 @@ def test_board_9_draws_every_memory_not_the_six_that_fit(panel_module, monkeypat
     SECOND count, the one that existed only to explain the clipping.
     """
     tray_panel, tray_paint = panel_module
+    from core.surface_model import MemoryEntry
     from ui import pages_memory
     from ui.tray_panel_model import snapshot
 
-    rows = [{"category": "notes", "key": f"k{i}", "value": f"v{i}", "updated": ""}
+    rows = [MemoryEntry("notes", f"k{i}", f"v{i}", "")
             for i in range(12)]
     monkeypatch.setattr(pages_memory, "entries", lambda: rows)
 
@@ -251,10 +252,11 @@ def test_board_9_repainting_does_not_stack_the_rows(panel_module, monkeypatch):
     refresh would look correct in a single-paint test forever.
     """
     tray_panel, tray_paint = panel_module
+    from core.surface_model import MemoryEntry
     from ui import pages_memory
     from ui.tray_panel_model import snapshot
 
-    rows = [{"category": "n", "key": f"k{i}", "value": "v", "updated": ""}
+    rows = [MemoryEntry("n", f"k{i}", "v", "")
             for i in range(4)]
     monkeypatch.setattr(pages_memory, "entries", lambda: rows)
 
@@ -285,10 +287,11 @@ def test_board_9_row_button_opens_that_memory_by_identity(
     a user would.
     """
     tray_panel, tray_paint = panel_module
+    from core.surface_model import MemoryEntry
     from ui import pages_memory
 
-    rows = [{"category": "notes", "key": "first", "value": "a", "updated": ""},
-            {"category": "projects", "key": "second", "value": "b", "updated": ""}]
+    rows = [MemoryEntry("notes", "first", "a", ""),
+            MemoryEntry("projects", "second", "b", "")]
     monkeypatch.setattr(pages_memory, "entries", lambda: rows)
 
     panel = tray_panel.TrayPanel({})
@@ -310,9 +313,10 @@ def test_board_10_says_the_three_fields_it_cannot_show(panel_module, monkeypatch
     """The store has no source, confidence or usage. The page must SAY so and
     must not draw a number where one would go."""
     tray_panel, tray_paint = panel_module
+    from core.surface_model import MemoryEntry
     from ui import pages_memory
 
-    rows = [{"category": "notes", "key": "k", "value": "v", "updated": ""}]
+    rows = [MemoryEntry("notes", "k", "v", "")]
     monkeypatch.setattr(pages_memory, "entries", lambda: rows)
 
     panel = tray_panel.TrayPanel({})
@@ -346,11 +350,12 @@ def test_board_10_forgets_the_memory_it_is_showing(tmp_path, monkeypatch,
                                                    panel_module):
     """The Forget button must delete the TARGET, and the target must be a pair."""
     tray_panel, tray_paint = panel_module
+    from core.surface_model import MemoryEntry
     from ui import pages_memory
 
     store = {"notes": {"a": {"value": "1"}}, "projects": {"b": {"value": "2"}}}
     monkeypatch.setattr(pages_memory, "entries", lambda: [
-        {"category": c, "key": k, "value": v["value"], "updated": ""}
+        MemoryEntry(c, k, v["value"], "")
         for c, items in store.items() for k, v in items.items()])
 
     forgotten = []
@@ -873,44 +878,70 @@ def test_board_7_onboarding_walk_records_each_step(panel_module):
 # ── the more-list reaches every page ────────────────────────────────────────
 
 def test_the_more_page_has_a_button_for_every_board_page(panel_module):
+    """Every board page is reachable from the more page — within its group.
+
+    With R3 the list is grouped, so a page's row exists once its group is
+    selected; the union across all groups must still reach every page.
+    """
     tray_panel, tray_paint = panel_module
-    from ui.page_registry import PAGE_KEYS
+    from ui.page_registry import GROUPS, PAGE_KEYS, group_pages
 
     panel = tray_panel.TrayPanel({})
     panel.open()
     panel.set_page("more")
     tray_paint.paint(panel, panel.snapshot)
 
-    missing = [key for key in PAGE_KEYS if f"more:{key}" not in panel._buttons]
-    assert missing == [], f"the more page cannot reach {missing}"
+    seen = set()
+    for group, _label_key in GROUPS:
+        panel.select_more_group(group)
+        tray_paint.paint(panel, panel.snapshot)
+        for key in group_pages(group):
+            assert f"more:{key}" in panel._buttons, f"{key} has no more row in {group}"
+            seen.add(key)
+    assert seen == set(PAGE_KEYS), f"the more page cannot reach {set(PAGE_KEYS) - seen}"
 
 
 def test_pressing_a_more_row_opens_that_page(panel_module):
     tray_panel, tray_paint = panel_module
+    from ui.page_registry import GROUP_ATUR
 
     panel = tray_panel.TrayPanel({})
     panel.open()
     panel.set_page("more")
     tray_paint.paint(panel, panel.snapshot)
 
+    # `access` lives in the configure group, so select that group first.
+    panel.select_more_group(GROUP_ATUR)
+    tray_paint.paint(panel, panel.snapshot)
     panel._buttons["more:access"].clicked.emit()
     assert panel.page == "access"
 
 
 def test_the_more_list_names_the_board_each_page_implements(panel_module):
-    """The board number is how a reader checks a page against the sheet."""
+    """The board number is how a reader checks a page against the sheet.
+
+    With R3 the list is grouped, so each page's board number is checked in the
+    group it belongs to — switching groups must show exactly that group's rows.
+    """
     tray_panel, tray_paint = panel_module
-    from ui.page_registry import PAGE_BOARD, PAGES
+    from ui.page_registry import GROUPS, PAGE_BOARD, PAGES, group_pages
 
     panel = tray_panel.TrayPanel({})
     panel.open()
     panel.set_page("more")
     tray_paint.paint(panel, panel.snapshot)
 
-    for key, _label, _title, board in PAGES:
-        text = panel._labels[f"more_board:{key}"].text()
-        assert f"{PAGE_BOARD[key]:02d}" in text, (
-            f"{key} shows {text!r}, not board {PAGE_BOARD[key]:02d}")
+    seen = set()
+    for group, _label_key in GROUPS:
+        assert panel.select_more_group(group)
+        tray_paint.paint(panel, panel.snapshot)
+        for key in group_pages(group):
+            text = panel._labels[f"more_board:{key}"].text()
+            assert f"{PAGE_BOARD[key]:02d}" in text, (
+                f"{key} shows {text!r}, not board {PAGE_BOARD[key]:02d}")
+            seen.add(key)
+    # Every registry page is shown in exactly one group.
+    assert seen == {row[0] for row in PAGES}
 
 
 # ── the ruling that held before this round and must hold after ──────────────

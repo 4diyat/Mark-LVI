@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from ui.tray_panel_model import (ALL_QUICK_KEYS, PERMISSIONS,
                                 QUICK_ACTIONS, _t)  # noqa: F401 — used below
+from ui import palette
 
 # The artboard size. Defined here because this is the module that owns
 # geometry; the panel imports it so the two cannot disagree.
@@ -109,9 +110,15 @@ GEOMETRY = {
     # formatted from the store at paint time; it is not a geometry fact.
 
     # ── the list that reaches every board page ───────────────────────────
+    # The more page is grouped (R3): a header, a row of group segments, a
+    # scroll list of the active group's pages, and a footer. The list sits
+    # between the segments and the footer; the footer holds Back and the
+    # "open workspace" action side by side.
     "more_head": (24, 30, 412, 24),
     "more_sub":  (24, 54, 412, 18),
-    "more_back": (24, 604, 140, 36),
+    "more_list": (24, 124, 412, 468),
+    "more_back": (24, 602, 190, 36),
+    "more_workspace": (230, 602, 198, 36),
 
     # ── boards 11 and 12: routines, quick tools ──────────────────────────
     "rt_head":    (24, 30, 412, 24),
@@ -216,36 +223,11 @@ PAGES = _PAGES
 # Boards 5/23/27 (dark) and 28 (light), transcribed from the design tokens (`ui/tokens.py`)
 # so the two cannot disagree without a test failing. The keys are what the
 # stylesheet below reads, not what Qt calls them.
-PALETTES = {
-    # New-UI palette (design/new-ui-proposal): deep blue-black ambient with a
-    # bright blue accent. The old neutral sheet (#04080D/#4FD8F0) is replaced
-    # by the agreed mockups' look; every painter reads these keys.
-    "dark": {
-        "base": "#0c0d11", "panel": "#101820", "card": "#14181c",
-        "line": "#1c2028", "line_accent": "#243040",
-        "text": "#ffffff", "muted": "#aabbd0",
-        "accent": "#3486fe", "amber": "#ff9a40", "on_accent": "#0c0d11",
-    },
-    "light": {
-        "base": "#f6f9fb", "panel": "#ffffff", "card": "#ffffff",
-        "line": "#d8e3e9", "line_accent": "#1d6fe8",
-        "text": "#0b1a24", "muted": "#5b7480",
-        "accent": "#1d6fe8", "amber": "#9a5b00", "on_accent": "#ffffff",
-    },
-    # HIGH CONTRAST — board 15's third contrast level. Same geometry as dark,
-    # but every luminance is pushed to the maximum: black surfaces, pure white
-    # text, and a bright cyan accent so a low-vision reader can separate every
-    # element without a magnifier. It is a PALETTE, not a third theme setting:
-    # the panel already resolves one palette name per paint, so "high" rides
-    # that single slot instead of a parallel modifier that every painter would
-    # have to remember to consult.
-    "high": {
-        "base": "#000000", "panel": "#080808", "card": "#141414",
-        "line": "#FFFFFF", "line_accent": "#00E5FF",
-        "text": "#FFFFFF", "muted": "#E8E8E8",
-        "accent": "#00E5FF", "amber": "#FFD400", "on_accent": "#000000",
-    },
-}
+# The panel's three themes are written ONCE, in `ui/palette.PANEL`. This
+# module reads them rather than re-typing the hex strings: the dark theme
+# derives from the app palette there, and a colour changed in `palette.py`
+# is changed for the panel too. Every painter reads these keys.
+PALETTES = palette.PANEL
 
 
 def panel_position(screen, size=(PANEL_W, PANEL_H), point=None) -> tuple[int, int]:

@@ -54,12 +54,12 @@ class PanelTarget:
         """
         from ui import pages_memory
 
-        rows = pages_memory.entries()
+        entries = pages_memory.entries()
         try:
-            row = rows[int(index)]
+            entry = entries[int(index)]
         except (IndexError, TypeError, ValueError):
             return False
-        self._target = (str(row.get("category") or ""), str(row.get("key") or ""))
+        self._target = (str(entry.category or ""), str(entry.key or ""))
         return bool(self._target[1])
 
     def open_memory_id(self, category: str, key: str) -> bool:

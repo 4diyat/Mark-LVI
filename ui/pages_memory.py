@@ -45,16 +45,15 @@ def _store():
         return None
 
 
-def entries() -> list[dict]:
-    """Every remembered fact, newest first. Never raises."""
-    module = _store()
-    if module is None:
-        return []
-    try:
-        return list(module.all_entries_for_ui() or [])
-    except Exception as e:                       # noqa: BLE001
-        print(f"[JARVIS] Memori tidak terbaca — {type(e).__name__}: {e}")
-        return []
+def entries() -> list:
+    """Every remembered fact, newest first. Never raises.
+
+    The ONE load, shared with the desktop through `core.surface_model`: both
+    surfaces hold the same `MemoryEntry` model, not two row shapes (R1).
+    """
+    from core.surface_model import load_memory_entries
+
+    return load_memory_entries()
 
 
 def count() -> int:
@@ -62,16 +61,16 @@ def count() -> int:
     return len(entries())
 
 
-def find(category: str, key: str) -> dict | None:
+def find(category: str, key: str):
     """One entry by its identity, or None when it is gone.
 
-    Returns None rather than an empty dict: a page showing a memory that no
-    longer exists must be able to say "sudah dihapus", and `{}` would paint a
-    card with three blank lines and look like a memory with no value.
+    Returns None rather than an empty entry: a page showing a memory that no
+    longer exists must be able to say "sudah dihapus", and a blank entry would
+    paint a card with three blank lines and look like a memory with no value.
     """
-    for row in entries():
-        if row.get("category") == category and row.get("key") == key:
-            return row
+    for entry in entries():
+        if entry.category == category and entry.key == key:
+            return entry
     return None
 
 
@@ -80,17 +79,20 @@ def forget(category: str, key: str) -> tuple[bool, str]:
 
     THE RETURN IS A PAIR BECAUSE BOTH HALVES MATTER. `forget()` answers with a
     sentence either way, and "Not found: …" is not a success — a page that
-    treated any string as success would report deleting something that was
-    already gone.
+    treated any string as success would report deleting the wrong thing.
+
+    The delete itself is the ONE shared `forget_memory_entry` (the safe one),
+    so the panel and the desktop cannot diverge on what "delete this memory"
+    means (R1).
     """
-    module = _store()
-    if module is None:
-        return False, "Memori tidak tersedia"
-    try:
-        message = str(module.forget(key, category) or "")
-    except Exception as e:                       # noqa: BLE001
-        return False, f"Gagal menghapus — {type(e).__name__}: {e}"
-    return (not message.lower().startswith("not found")), message
+    from core.surface_model import forget_memory_entry
+
+    entry = find(category, key)
+    if entry is None:
+        return False, f"Not found: {category}/{key}"
+    if forget_memory_entry(entry):
+        return True, f"Forgotten: {category}/{key}"
+    return False, f"Tidak dapat menghapus: {category}/{key}"
 
 
 def details(category: str, key: str) -> list[tuple[str, str, str]]:
@@ -259,10 +261,10 @@ def populate_memory(panel) -> None:
         text_column.setContentsMargins(0, 0, 0, 0)
         text_column.setSpacing(tokens.S1)
 
-        key = QLabel(str(row.get("key") or ""))
+        key = QLabel(str(row.key or ""))
         key.setStyleSheet(f"color:{palette['muted']};"
                           f"font-size:{tokens.META}px;")
-        value = QLabel(str(row.get("value") or ""))
+        value = QLabel(str(row.value or ""))
         value.setStyleSheet(f"color:{palette['text']};"
                             f"font-size:{tokens.CARD_TITLE}px;"
                             f"font-weight:{tokens.WEIGHT_LABEL};")
@@ -279,8 +281,8 @@ def populate_memory(panel) -> None:
                              f"border:none;color:{palette['muted']};"
                              f"font-size:{tokens.META}px;}}")
         forget.clicked.connect(
-            lambda _checked=False, r=dict(row): panel._call(
-                "memory_open_id", r.get("category", ""), r.get("key", "")))
+            lambda _checked=False, cat=row.category, k=row.key: panel._call(
+                "memory_open_id", cat, k))
         card_layout.addWidget(forget, 0)
 
         column.addWidget(card)

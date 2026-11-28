@@ -161,6 +161,11 @@ def test_the_package_has_exactly_the_mockup_modules():
         # `components` imports tokens and Qt (inside its functions), so a page
         # gets its heights from one place.
         "tokens.py", "components.py",
+        # The single palette writer (R7): `palette.APP` holds the app-wide
+        # colours every surface reads and `palette.PANEL` holds the tray
+        # themes. `theme.C` and `tray_pages.PALETTES` are readers, so the
+        # colours are defined once and the two surfaces stay in step.
+        "palette.py",
         # Boards 15-22's shared painter helpers, split out of `pages_paint`
         # when that file crossed the ceiling. It holds the painting arithmetic
         # the admin pages share; it is not page logic.

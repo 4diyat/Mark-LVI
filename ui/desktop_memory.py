@@ -4,22 +4,26 @@ import threading
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from core.detail_route import open_memory_detail
 from ui.hud_icons import icon
 from ui.hud_pages import heading, tr
 from ui.tray_panel_model import _t
 
 
 class MemoryCard(QFrame):
-    def __init__(self, workspace, row):
+    def __init__(self, workspace, entry):
         super().__init__()
         self.workspace = workspace
-        self.row = dict(row)
+        # `entry` is the shared `MemoryEntry` model (R1); `row` is its dict
+        # form, kept for the forget/expand paths that compare by identity.
+        self.entry = entry
+        self.row = entry.row
         self.setObjectName('memoryCard')
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
         top = QHBoxLayout()
-        kind = str(row.get('category') or '')
+        kind = str(entry.category or '')
         symbols = {'identity': 'circle-dot', 'preferences': 'sparkles', 'projects': 'layout-grid',
                    'relationships': 'message-circle', 'wishes': 'zap', 'notes': 'file-text'}
         glyph = QLabel()
@@ -35,12 +39,12 @@ class MemoryCard(QFrame):
         category.setObjectName('memoryCategory')
         category.setTextFormat(Qt.TextFormat.PlainText)
         top.addWidget(category)
-        self.value = QLabel(str(row.get('value') or ''))
+        self.value = QLabel(str(entry.value or ''))
         self.value.setTextFormat(Qt.TextFormat.PlainText)
         self.value.setWordWrap(True)
         self.value.setObjectName('memoryValue')
         top.addWidget(self.value, 1)
-        date = QLabel(str(row.get('updated') or _t('ui.workspace.unknown')))
+        date = QLabel(str(entry.updated or _t('ui.workspace.unknown')))
         date.setObjectName('muted')
         date.setTextFormat(Qt.TextFormat.PlainText)
         top.addWidget(date)
@@ -48,7 +52,7 @@ class MemoryCard(QFrame):
         self.expand.setIcon(icon('chevron-down', '#a8d9ff', 20))
         self.expand.setIconSize(QSize(20, 20))
         self.expand.setObjectName('expand')
-        self.expand.setAccessibleName(_t('ui.workspace.expand', field_name=str(row.get('key') or '')))
+        self.expand.setAccessibleName(_t('ui.workspace.expand', field_name=str(entry.key or '')))
         self.expand.clicked.connect(self.toggle)
         top.addWidget(self.expand)
         layout.addLayout(top)
@@ -57,24 +61,42 @@ class MemoryCard(QFrame):
         self.details.setTextFormat(Qt.TextFormat.PlainText)
         self.details.setWordWrap(True)
         self.details.setText(_t('ui.workspace.memory_details',
-                                field_name=str(row.get('key') or ''),
-                                value=str(row.get('value') or ''),
-                                updated=str(row.get('updated') or _t('ui.workspace.unknown')),
+                                field_name=str(entry.key or ''),
+                                value=str(entry.value or ''),
+                                updated=str(entry.updated or _t('ui.workspace.unknown')),
                                 unknown=_t('ui.workspace.unknown')))
         self.details.hide()
         layout.addWidget(self.details)
         self.delete = QPushButton(_t('ui.workspace.forget_one'))
         self.delete.setObjectName('danger')
-        self.delete.setAccessibleName(_t('ui.workspace.forget_named', field_name=str(row.get('key') or '')))
+        self.delete.setAccessibleName(_t('ui.workspace.forget_named', field_name=str(entry.key or '')))
         self.delete.clicked.connect(lambda: workspace.confirm_forget(self.row))
         self.delete.hide()
         layout.addWidget(self.delete, 0, Qt.AlignmentFlag.AlignLeft)
 
     def toggle(self):
-        expanded = self.details.isHidden()
-        self.details.setVisible(expanded)
-        self.delete.setVisible(expanded)
-        self.expand.setIcon(icon('chevron-up' if expanded else 'chevron-down', '#a8d9ff', 20))
+        # Opening a detail goes through the canonical route (R2) — the same
+        # `open_memory_detail` the panel calls, so both surfaces end on the
+        # same `MemoryTarget`. Collapsing stays local: there is no route to
+        # take back, the card just closes.
+        if self.details.isHidden():
+            return open_memory_detail(self.row, self.workspace.expand_memory)
+        self._collapse()
+        return False
+
+    def expand(self) -> bool:
+        """Open this card's details. Returns True if it was closed and opened."""
+        if self.details.isHidden():
+            self.details.setVisible(True)
+            self.delete.setVisible(True)
+            self.expand.setIcon(icon('chevron-up', '#a8d9ff', 20))
+            return True
+        return False
+
+    def _collapse(self) -> None:
+        self.details.setVisible(False)
+        self.delete.setVisible(False)
+        self.expand.setIcon(icon('chevron-down', '#a8d9ff', 20))
 
 
 class MemoryPage(QWidget):
@@ -137,8 +159,10 @@ class MemoryPage(QWidget):
         self.status.setText(_t('ui.workspace.loading'))
         def read():
             try:
-                from memory.memory_manager import all_entries_for_ui
-                rows, error = all_entries_for_ui(strict=True), None
+                from core.surface_model import load_memory_entries
+                # The ONE load, shared with the panel (R1): the desktop holds the
+                # same `MemoryEntry` model, not a second row shape.
+                rows, error = load_memory_entries(strict=True), None
             except Exception as exc:  # noqa: BLE001
                 rows, error = None, f'{type(exc).__name__}: {exc}'
             from ui.qt_thread import run_on_qt_thread
@@ -158,14 +182,29 @@ class MemoryPage(QWidget):
         else:
             self.memory_count.setText(_t('ui.workspace.memory_count', count=len(rows)))
             self.status.setText(_t('ui.workspace.memory_empty') if not rows else '')
-            for row in rows:
-                card = MemoryCard(self, row)
+            for entry in rows:
+                card = MemoryCard(self, entry)
                 self.memory_cards.append(card)
                 self.list_layout.addWidget(card)
         self.list_layout.addStretch(1)
         if self._reload:
             self._reload = False
             self.refresh()
+
+    def expand_memory(self, target) -> bool:
+        """The desktop's detail container: open the card matching `target`.
+
+        `target` is the canonical `MemoryTarget` from `core.detail_route`; the
+        identities are compared by `(category, key)`, never by position. This
+        is the desktop half of the shared detail route (R2) — the panel mounts
+        the same target with `set_page`, this mounts it by expanding a card.
+        """
+        category = getattr(target, "category", "")
+        key = getattr(target, "key", "")
+        for card in self.memory_cards:
+            if (str(card.row.get("category") or ""), str(card.row.get("key") or "")) == (category, key):
+                return card.expand()
+        return False
 
     def confirm_forget(self, row):
         if self._busy or self._loading:
@@ -187,8 +226,10 @@ class MemoryPage(QWidget):
         self.status.setText(_t('ui.workspace.forgetting'))
         def remove():
             try:
-                from memory.memory_manager import forget_if_unchanged
-                result, error = forget_if_unchanged(row), None
+                from core.surface_model import forget_memory_entry
+                # The ONE delete, shared with the panel (R1): the safe path that
+                # refuses a fact whose value changed since it was read.
+                result, error = forget_memory_entry(row), None
             except Exception as exc:  # noqa: BLE001
                 result, error = False, f'{type(exc).__name__}: {exc}'
             from ui.qt_thread import run_on_qt_thread

@@ -87,8 +87,8 @@ def paint_memory_one(panel, snap) -> None:
         labels["m1_isi_label"].setText("")
         labels["m1_isi_value"].setText(_t("ui.page.memory.gone"))
     else:
-        labels["m1_isi_label"].setText(str(row.get("key") or ""))
-        labels["m1_isi_value"].setText(str(row.get("value") or ""))
+        labels["m1_isi_label"].setText(str(row.key or ""))
+        labels["m1_isi_value"].setText(str(row.value or ""))
 
     # The four bands each state their own absence where the control would be.
     for key in ("source", "life"):

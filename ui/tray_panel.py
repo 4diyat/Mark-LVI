@@ -49,6 +49,7 @@ from __future__ import annotations
 
 from typing import Callable, Mapping
 
+from core.detail_route import open_memory_detail
 from ui.panel_target import PanelSearchMixin
 from ui.page_registry import PanelNavigationMixin
 
@@ -105,8 +106,12 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         self._conversation = None
         self._messages = []
         self._pages: dict = {}
-        self._page = PAGE_MAIN
-        self._page_history: list[str] = []
+        # Navigation history: a shared `NavHistory` policy (R5) owned by the
+        # mixin, not two loose attributes written by hand.
+        self._init_navigation()
+        # The more-list's active group (R3) and its row keys, rebuilt on change.
+        self._more_group = ""
+        self._more_group_keys: list[str] = []
         self._snapshot: Snapshot = Snapshot()
         self._notes: list[str] = []
         # Board 7's onboarding ladder lives ON THE PANEL, not in a store: the
@@ -156,19 +161,35 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         return self._view.target
 
     def open_memory(self, index: int) -> bool:
-        """Board 9's row button -> board 10, holding the memory that was clicked."""
+        """Board 9's row button -> board 10, via the shared detail route (R2)."""
         opened = self._view.open_memory(index)
         if opened:
-            self.set_page("memory_one")
-        return opened
+            return open_memory_detail(self._view.target, self._mount_memory_detail)
+        return False
 
     def open_memory_id(self, category: str, key: str) -> bool:
         """Board 9's row -> board 10, by identity rather than by position."""
         opened = self._view.open_memory_id(category, key)
         if opened:
-            self.set_page("memory_one")
-        return opened
+            return open_memory_detail((category, key), self._mount_memory_detail)
+        return False
 
+    def _mount_memory_detail(self, target) -> bool:
+        """Mount the detail in THIS surface's stack (R2); target is on PanelTarget."""
+        self.set_page("memory_one")
+        return True
+
+    def select_more_group(self, group: str) -> bool:
+        """Show one group's pages in the more-list (R3); False if unknown."""
+        from ui.page_registry import GROUPS
+        from ui.pages_more import build_group_list
+
+        if group not in {g for g, _ in GROUPS}:
+            return False
+        self._more_group = group
+        build_group_list(self, group)
+        self.refresh()
+        return True
 
     @property
     def snapshot(self) -> Snapshot:
@@ -187,9 +208,8 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         print(f"[JARVIS] {line}")
 
     def refresh(self) -> Snapshot:
-        """Re-read the world and put it on the widgets. Safe before `build()`:
-        the snapshot is stored and painted on the next build, so `main.py`
-        can call it on every presence change before anyone opens the panel."""
+        """Re-read the world and paint it. Safe before `build()`: stored then
+        painted on the next build, so `main.py` can call it on every change."""
         try:
             self._snapshot = snapshot()
         except Exception as e:                       # noqa: BLE001
@@ -277,8 +297,7 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
             return 0, 0
 
     def set_theme(self, theme: str) -> bool:
-        """Dark ↔ light ↔ auto. `_base_theme` resolves the setting; `_theme`
-        is what is on screen, which is "high" when the contrast modifier is on."""
+        """Dark ↔ light ↔ auto; `_theme` is "high" when contrast is on."""
         name = str(theme or "").strip().lower()
         if name not in THEMES:
             return False
@@ -291,8 +310,7 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         return True
 
     def set_high_contrast(self, enabled: bool) -> bool:
-        """Board 15's contrast level. A MODIFIER on the palette: the theme
-        cycle keeps working underneath and turning it off restores the theme."""
+        """Board 15's contrast: a MODIFIER on the palette, not a theme."""
         self._high_contrast = bool(enabled)
         self._theme = "high" if self._high_contrast else self._base_theme
         if self._window is not None:
@@ -305,10 +323,7 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         return self._high_contrast
 
     def press_theme(self) -> str:
-        """Cycle the theme and tell the caller so it can save. Saved by the
-        caller, not here: `ui/` must not import `config_manager` on the click
-        path. With no handler wired the cycle still happens — the palette
-        change is visible either way, reported through `_note`, never raised."""
+        """Cycle the theme and tell the caller so it can save (not `ui/`)."""
         previous = self._requested
         name = self.cycle_theme()
         if self._call("theme", name) is False:
@@ -316,9 +331,8 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         return self._requested
 
     def cycle_theme(self) -> str:
-        """auto -> dark -> light -> auto. Cycles rather than segments: the
-        header has room for one 28 px control and three segments there would
-        be two rows of identical three-letter words."""
+        """auto -> dark -> light -> auto. Cycles, not segments: the header
+        has room for one 28 px control, not three segments."""
         order = THEMES
         try:
             index = order.index(self._requested)
@@ -384,8 +398,7 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         return True
 
     def press_undo(self) -> bool:
-        """Board 08a's Urungkan. Refused when there is nothing to undo, because
-        a button that reports success on an empty stack is a lie."""
+        """Board 08a's Urungkan; refused when there is nothing to undo."""
         if not self._snapshot.can_undo:
             return False
         self._call("undo")
@@ -393,12 +406,8 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         return True
 
     def press_quick(self, key: str) -> bool:
-        """Press one quick row. Accepts BOTH modes' rows.
-
-        Board 5 draws four and board 05a draws three — "Lihat yang tertahan",
-        "Akhiri fokus sekarang", "Jeda semua penjadwalan". A panel that refused
-        the second list would have three rows that answer False.
-        """
+        """Press one quick row. Accepts BOTH modes' rows (board 5's four and
+        board 05a's three), so no row answers False for the wrong mode."""
         from ui.tray_pages import prepare_quick_draft
         if key in {"chat", "summarize", "analyze", "create"}:
             return prepare_quick_draft(self, key)
@@ -566,7 +575,6 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
     def _style(self) -> None:
         apply_style(self)
 
-
     def _on_key(self, event) -> None:
         """Esc closes. The pages are buttons, not keys."""
         from PyQt6.QtCore import Qt
@@ -578,14 +586,12 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         except Exception as e:                       # noqa: BLE001
             self._note(f"key not handled — {type(e).__name__}: {e}")
 
-
 def _placed(parent, cls, x: int, y: int, w: int, h: int, text: str):
     """One positioned label with text. `setGeometry` + `setText`, twice."""
     label = cls(parent)
     label.setGeometry(x, y, w, h)
     label.setText(text)
     return label
-
 
 __all__ = [
     "PAGE_HISTORY", "PAGE_MAIN", "PAGE_PRIVACY", "PAGES", "PALETTES",
