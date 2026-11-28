@@ -1258,5 +1258,7 @@
   "ui.workspace.clear_title": "Hapus semua memori?",
   "ui.workspace.clear_confirm": "Ini menghapus setiap memori yang tersimpan. Tindakan ini tidak dapat diurungkan.\\n",
   "ui.workspace.clear_final_title": "Hapus semua memori, benar?",
-  "ui.workspace.clear_done": "{forgotten} dari {total} memori dihapus."
+  "ui.workspace.clear_done": "{forgotten} dari {total} memori dihapus.",
+  "ui.page.routines.invalid_schedule": "Jadwal tidak bisa dibaca; contoh: setiap hari jam 07.",
+  "ui.page.routines.schedule_hint": "Contoh: setiap hari jam 07"
 }

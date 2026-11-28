@@ -1258,5 +1258,7 @@
   "ui.workspace.clear_title": "Delete all memories?",
   "ui.workspace.clear_confirm": "This deletes every stored memory. This cannot be undone.\\n",
   "ui.workspace.clear_final_title": "Delete all memories, really?",
-  "ui.workspace.clear_done": "{forgotten} of {total} memories deleted."
+  "ui.workspace.clear_done": "{forgotten} of {total} memories deleted.",
+  "ui.page.routines.invalid_schedule": "Schedule could not be read; e.g. every day at 07.",
+  "ui.page.routines.schedule_hint": "e.g. every day at 07"
 }

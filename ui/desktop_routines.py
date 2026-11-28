@@ -1,5 +1,4 @@
-"""Desktop routines: explicit daily scheduling on the existing local store."""
-import re
+"""Desktop routines: explicit scheduling on the existing local store."""
 import threading
 from uuid import uuid4
 
@@ -10,6 +9,7 @@ from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox
 from ui.hud_icons import icon
 from ui.hud_pages import heading, tr
 from ui.qt_thread import run_on_qt_thread
+from ui.tray_panel_model import _t
 
 
 def schedule_text(schedule):
@@ -61,7 +61,6 @@ class RoutinesPage(QWidget):
         self.loading = self.busy = self.reload_requested = False
         self.rows = None
         self.cards = []
-        self.page_index = 0
         self._build()
 
     def _build(self):
@@ -81,8 +80,8 @@ class RoutinesPage(QWidget):
         head.addWidget(self.refresh_button)
         body = QVBoxLayout()
         body.setSpacing(14)
-        explain = heading(tr('Jadwal memakai waktu lokal. Jika waktunya sudah lewat saat sesi tersambung, perintah dapat segera dikirim. Kegagalan tidak dicoba lagi hari itu; jeda tidak membatalkan perintah yang sudah mulai diproses.',
-                             'Schedules use local time. If the time has passed when a session connects, the command may be sent immediately. Failures are not retried that day; pausing cannot cancel a command already being processed.'), 'desktopHint')
+        explain = heading(tr('Jadwal dibaca dari frasa sederhana (contoh: setiap hari jam 07 atau setiap Senin jam 19:30). Frasa yang tidak bisa dibaca ditolak, tidak ditebak. Jika waktunya sudah lewat saat sesi tersambung, perintah dapat segera dikirim. Kegagalan tidak dicoba lagi hari itu; jeda tidak membatalkan perintah yang sudah mulai diproses.',
+                             'Schedules are read from a short phrase (e.g. every day at 07 or every Monday at 19:30). A phrase that cannot be read is refused, not guessed. If the time has passed when a session connects, the command may be sent immediately. Failures are not retried that day; pausing cannot cancel a command already being processed.'), 'desktopHint')
         explain.setWordWrap(True)
         body.addWidget(explain)
         self.status = heading('', 'workspaceStatus')
@@ -96,43 +95,36 @@ class RoutinesPage(QWidget):
         self.list_layout = QVBoxLayout()
         self.list_layout.setSpacing(10)
         body.addLayout(self.list_layout)
-        pagination = QHBoxLayout()
-        self.prev = QPushButton(tr('Sebelumnya', 'Previous'))
-        self.prev.setObjectName('workspaceButton')
-        self.prev.clicked.connect(lambda: self.change_page(-1))
-        pagination.addWidget(self.prev)
-        self.page_label = heading('', 'desktopMuted')
-        pagination.addWidget(self.page_label, 1, Qt.AlignmentFlag.AlignCenter)
-        self.next = QPushButton(tr('Berikutnya', 'Next'))
-        self.next.setObjectName('workspaceButton')
-        self.next.clicked.connect(lambda: self.change_page(1))
-        pagination.addWidget(self.next)
-        body.addLayout(pagination)
         form = QFrame()
         form.setObjectName('routineBuilder')
         builder = QVBoxLayout(form)
         builder.setContentsMargins(20, 18, 20, 18)
         builder.setSpacing(9)
-        builder.addWidget(heading(tr('Tambah rutinitas harian', 'Add a daily routine'), 'desktopSubheading'))
+        builder.addWidget(heading(tr('Buat rutinitas', 'Create a routine'), 'desktopSubheading'))
         info = heading(tr('Perintah dikirim ke model sebagai pesan pengguna; hasilnya tidak dijamin. Konfirmasi dapat tetap diperlukan untuk tindakan berisiko.',
                           'The command is sent to the model as a user message; results are not guaranteed. Risky actions may still require confirmation.'), 'desktopMuted')
         info.setWordWrap(True)
         builder.addWidget(info)
         fields = QHBoxLayout()
-        self.time_field = QLineEdit()
-        self.time_field.setObjectName('routineInput')
-        self.time_field.setPlaceholderText(tr('Waktu: HH:MM', 'Time: HH:MM'))
-        self.time_field.setAccessibleName(tr('Waktu lokal HH:MM', 'Local time HH:MM'))
-        self.time_field.setMaxLength(5)
-        self.time_field.setMaximumWidth(180)
-        fields.addWidget(self.time_field)
+        self.schedule_field = QLineEdit()
+        self.schedule_field.setObjectName('routineInput')
+        self.schedule_field.setPlaceholderText(tr('Jadwal: setiap hari jam 07', 'Schedule: every day at 07'))
+        self.schedule_field.setAccessibleName(tr('Jadwal rutinitas', 'Routine schedule'))
+        self.schedule_field.setMaxLength(80)
+        self.schedule_field.setMaximumWidth(240)
+        self.schedule_field.textChanged.connect(self._update_preview)
+        fields.addWidget(self.schedule_field)
         self.command_field = QLineEdit()
         self.command_field.setObjectName('routineInput')
         self.command_field.setPlaceholderText(tr('Perintah untuk asisten', 'Command for the assistant'))
         self.command_field.setAccessibleName(tr('Perintah untuk asisten', 'Command for the assistant'))
+        self.command_field.textChanged.connect(self._update_preview)
         fields.addWidget(self.command_field, 1)
         builder.addLayout(fields)
-        self.create_button = QPushButton(tr('Tambah rutinitas', 'Add routine'))
+        self.preview_label = heading('', 'routineTime')
+        self.preview_label.setWordWrap(True)
+        builder.addWidget(self.preview_label)
+        self.create_button = QPushButton(tr('Buat rutinitas', 'Create routine'))
         self.create_button.setObjectName('workspaceButton')
         self.create_button.clicked.connect(self.confirm_create)
         builder.addWidget(self.create_button, 0, Qt.AlignmentFlag.AlignLeft)
@@ -195,9 +187,6 @@ class RoutinesPage(QWidget):
         self.create_button.setEnabled(idle and self.rows is not None)
         for card in self.cards:
             card.toggle.setEnabled(idle); card.delete.setEnabled(idle)
-        count = len(self.rows or [])
-        self.prev.setEnabled(idle and self.page_index > 0)
-        self.next.setEnabled(idle and (self.page_index + 1) * 4 < count)
 
     def render(self):
         while self.list_layout.count():
@@ -205,22 +194,34 @@ class RoutinesPage(QWidget):
             if widget:
                 widget.deleteLater()
         self.cards = []
-        count = len(self.rows or [])
-        pages = max(1, (count + 3) // 4)
-        self.page_index = max(0, min(self.page_index, pages - 1))
         if self.rows is not None:
-            for row in self.rows[self.page_index * 4:(self.page_index + 1) * 4]:
-                card = RoutineCard(self, row); self.cards.append(card); self.list_layout.addWidget(card)
-            self.page_label.setText(tr(f'Halaman {self.page_index + 1} / {pages} · {count} rutinitas',
-                                       f'Page {self.page_index + 1} / {pages} · {count} routines'))
-        else:
-            self.page_label.setText(tr('Jumlah tidak diketahui', 'Count unknown'))
+            for row in self.rows:
+                card = RoutineCard(self, row); self.cards.append(card)
+                self.list_layout.addWidget(card)
         self._controls()
 
-    def change_page(self, delta):
-        if self.loading or self.busy or self.rows is None:
+    def _update_preview(self):
+        """The composed preview R14 requires: what would be saved, before save.
+
+        Shows the parsed schedule and the command, or an honest refusal when
+        the schedule phrase cannot be read. The save confirms this exact
+        composition, so the preview and the stored routine cannot disagree.
+        """
+        from core.routines import parse_schedule, validate_schedule
+        phrase = self.schedule_field.text().strip()
+        command = self.command_field.text().strip()
+        if not phrase:
+            self.preview_label.setText('')
             return
-        self.page_index += delta; self.render()
+        schedule = parse_schedule(phrase)
+        if validate_schedule(schedule):
+            self.preview_label.setText(tr('Jadwal tidak valid: masukkan frasa seperti "setiap hari jam 07".',
+                                          'Invalid schedule: enter a phrase like "every day at 07".'))
+            return
+        parts = [schedule_text(schedule)]
+        if command:
+            parts.append(command)
+        self.preview_label.setText(' · '.join(parts))
 
     def _ask(self, title, message, yes):
         dialog = QMessageBox(self.dialog_parent); dialog.setIcon(QMessageBox.Icon.Warning)
@@ -234,21 +235,28 @@ class RoutinesPage(QWidget):
     def confirm_create(self):
         if self.loading or self.busy or self.rows is None:
             return
-        time = self.time_field.text().strip(); command = self.command_field.text().strip()
-        if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', time) or not command:
-            self._set_status(tr('Isi waktu HH:MM yang valid dan perintah.', 'Enter a valid HH:MM time and command.'))
+        phrase = self.schedule_field.text().strip(); command = self.command_field.text().strip()
+        if not phrase or not command:
+            self._set_status(tr('Isi jadwal dan perintah.', 'Enter a schedule and a command.'))
             return
-        message = tr(f'Buat rutinitas aktif setiap hari {time} (waktu lokal)?\n\nPerintah: {command}\n\nJika waktu telah lewat, perintah dapat segera dikirim saat sesi tersambung.',
-                     f'Create an enabled routine every day at {time} (local time)?\n\nCommand: {command}\n\nIf the time has passed, the command may be sent immediately when a session connects.')
+        try:
+            from core.routines import parse_schedule_or_raise
+            schedule = parse_schedule_or_raise(phrase)
+        except ValueError:
+            self._set_status(tr('Jadwal tidak valid: masukkan frasa seperti "setiap hari jam 07".',
+                                'Invalid schedule: enter a phrase like "every day at 07".'))
+            return
+        message = tr(f'Buat rutinitas ini?\n\n{schedule_text(schedule)}\n{command}\n\nJika waktu telah lewat, perintah dapat segera dikirim saat sesi tersambung.',
+                     f'Create this routine?\n\n{schedule_text(schedule)}\n{command}\n\nIf the time has passed, the command may be sent immediately when a session connects.')
         if not self._ask(tr('Buat rutinitas?', 'Create routine?'), message, tr('Buat', 'Create')):
             return
-        from core.routines import Routine, Schedule
-        routine = Routine(uuid4().hex, command[:60], Schedule(time), command, True)
+        from core.routines import Routine
+        routine = Routine(uuid4().hex, command[:60], schedule, command, True)
         def work(store):
             if store.add(routine) != routine:
                 raise RuntimeError('Duplicate id')
             return True
-        self._start_write(work, 'create', (time, command))
+        self._start_write(work, 'create', (phrase, command))
 
     def change_enabled(self, routine):
         if self.loading or self.busy or self.rows is None:
@@ -299,8 +307,8 @@ class RoutinesPage(QWidget):
             message = tr('Rutinitas berubah atau sudah tidak ada; tidak ada perubahan.', 'Routine changed or no longer exists; no change was made.')
         else:
             message = tr('Perubahan tersimpan.', 'Change saved.')
-            if kind == 'create' and fields == (self.time_field.text().strip(), self.command_field.text().strip()):
-                self.time_field.clear(); self.command_field.clear()
+            if kind == 'create' and fields == (self.schedule_field.text().strip(), self.command_field.text().strip()):
+                self.schedule_field.clear(); self.command_field.clear()
         # Refresh from disk, retaining a truthful operation result even if that read fails.
         self.reload_requested = False
         self.refresh()

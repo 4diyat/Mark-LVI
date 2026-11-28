@@ -381,10 +381,14 @@ def voice_auth_enroll(shell: "AmbientShell") -> bool:
 
 
 def routine_create(shell: "AmbientShell") -> bool:
-    """Save an explicit daily local time and non-empty assistant command."""
-    import re
+    """Save a routine from a short schedule phrase and a non-empty command.
+
+    The schedule is parsed with the same `parse_schedule` the desktop builder
+    uses (R14): a phrase that cannot be read is refused, not guessed. The
+    composed schedule and command are the one shape written to the store.
+    """
     from uuid import uuid4
-    from core.routines import Routine, Schedule
+    from core.routines import Routine, parse_schedule_or_raise
     from memory.routine_store import default_store
 
     panel = getattr(shell, "_panel", None)
@@ -399,16 +403,18 @@ def routine_create(shell: "AmbientShell") -> bool:
         panel._labels["rt_builder_status"].setText(message)
         _say(shell, message)
 
-    time_text = str(time_field.text() or "").strip()
+    schedule_text = str(time_field.text() or "").strip()
     command = str(command_field.text() or "").strip()
-    if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", time_text):
-        report("ui.page.routines.invalid_time")
+    try:
+        schedule = parse_schedule_or_raise(schedule_text)
+    except ValueError:
+        report("ui.page.routines.invalid_schedule")
         return False
     if not command:
         report("ui.page.routines.command_required")
         return False
     routine = Routine(id=uuid4().hex, name=command[:60],
-                      schedule=Schedule(time_text), payload=command, enabled=True)
+                      schedule=schedule, payload=command, enabled=True)
     try:
         store = default_store()
         if store.add(routine) != routine:

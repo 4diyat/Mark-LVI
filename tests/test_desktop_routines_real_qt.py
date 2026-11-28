@@ -37,9 +37,11 @@ def wait():
 wait()
 assert d.current_page() == 'routines' and page.rows == []
 assert page.create_button.isEnabled() and 'No routines' in page.status.text()
-page.time_field.setText('24:00'); page.command_field.setText('First command')
+page.schedule_field.setText('24:00'); page.command_field.setText('First command')
+assert 'Invalid schedule' in page.preview_label.text()
 page.confirm_create(); assert not store.all() and page.command_field.text() == 'First command'
-page.time_field.setText('07:30')
+page.schedule_field.setText('setiap hari jam 07:30')
+assert 'Every day · 07:30' in page.preview_label.text() and 'First command' in page.preview_label.text()
 def answer(button):
     def on_dialog():
         modal = QApplication.activeModalWidget()
@@ -78,12 +80,10 @@ QTimer.singleShot(0, lambda: QApplication.activeModalWidget().done(QMessageBox.S
 page.cards[0].delete.click(); assert store.get(row.id) is not None
 QTimer.singleShot(0, lambda: QApplication.activeModalWidget().done(QMessageBox.StandardButton.Yes.value))
 page.cards[0].delete.click(); wait(); assert store.get(row.id) is None
-# Paging reaches all saved routines.
+# All saved routines render in the scroll list (no paging).
 for i in range(6):
     store.add(Routine(str(i), 'Routine '+str(i), Schedule('08:00'), 'command', True))
-page.refresh(); wait(); assert len(page.cards) == 4 and page.next.isEnabled()
-page.next.click(); assert len(page.cards) == 2 and page.cards[0].routine.id == '4'
-page.prev.click(); assert page.cards[0].routine.id == '0'
+page.refresh(); wait(); assert len(page.cards) == 6 and page.cards[0].routine.id == '0'
 # Worker reads do not block Qt and a second refresh is not lost.
 original = store.all; started = threading.Event(); release = threading.Event(); reads = []
 def slow():
@@ -99,10 +99,10 @@ store.all = original
 original_write = store._write
 def fail_write(_rows): raise OSError('disk unavailable')
 store._write = fail_write
-page.time_field.setText('09:10'); page.command_field.setText('Keep this draft')
+page.schedule_field.setText('setiap hari jam 09:10'); page.command_field.setText('Keep this draft')
 QTimer.singleShot(0, lambda: QApplication.activeModalWidget().done(QMessageBox.StandardButton.Yes.value))
 page.confirm_create(); wait()
-assert page.command_field.text() == 'Keep this draft' and page.time_field.text() == '09:10'
+assert page.command_field.text() == 'Keep this draft' and page.schedule_field.text() == 'setiap hari jam 09:10'
 assert 'Could not save' in page.operation_status.text() and len(store.all()) == 6
 store._write = original_write
 # Unreadable storage is never mistaken for empty or overwritten.

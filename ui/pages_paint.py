@@ -170,7 +170,7 @@ def paint_routines(panel, snap) -> None:
     # THE BUILDER: one line for the schedule phrase.
     labels["rt_builder_label"].setText(_t("ui.page.routines.daily"))
     labels["rt_builder_note"].setText(_t("ui.page.routines.builder_note"))
-    panel._inputs["rt_builder_edit"].setPlaceholderText(_t("ui.page.routines.time_hint"))
+    panel._inputs["rt_builder_edit"].setPlaceholderText(_t("ui.page.routines.schedule_hint"))
     panel._inputs["rt_builder_command"].setPlaceholderText(_t("ui.page.routines.command_hint"))
     create = panel._buttons["rt_builder_create"]
     create.setText(_t("ui.page.routines.create"))
