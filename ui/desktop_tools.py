@@ -157,14 +157,17 @@ class ToolsPage(QWidget):
             self._clipboard_done(generation, None, '')
 
     def _clipboard_done(self, generation, text, kind):
-        self.clip_running = False; self.clip_button.setEnabled(True)
+        self.clip_running = False
         if generation != self.clip_generation:
             return
         if text is None:
             self.clip_text.setText(tr('Clipboard tidak dapat dibaca.', 'Clipboard could not be read.'))
+            self.clip_button.setEnabled(False)
         elif not text:
             self.clip_text.setText(tr('Clipboard teks kosong.', 'Clipboard text is empty.'))
+            self.clip_button.setEnabled(False)
         else:
+            self.clip_button.setEnabled(True)
             preview = ' '.join(text.splitlines())[:160] + ('…' if len(text) > 160 else '')
             self.clip_text.setText(preview)
             self.clip_kind.setText(tr('Pola terdeteksi: ', 'Pattern detected: ') + _t(kind)
@@ -207,4 +210,6 @@ class ToolsPage(QWidget):
     def leave(self):
         self.cancel_search()
         self.clip_generation += 1
+        self.clip_running = False
+        self.clip_button.setEnabled(True)
         self.clip_text.setText(tr('Belum dibaca.', 'Not read.')); self.clip_kind.setText('')

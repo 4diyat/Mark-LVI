@@ -1138,7 +1138,7 @@
   "ui.page.tools.snap_columns3": "3 kolom",
   "ui.page.tools.snap_focus": "Fokus",
   "ui.page.tools.snap_saved": "Preferensi disimpan; jendela tidak dipindahkan.",
-  "ui.page.tools.snap_note": "Preferensi: {mode}.\nJendela tidak dipindahkan.",
+  "ui.page.tools.snap_note": "Preferensi: {mode}. Susunan jendela belum tersedia di build ini; jendela tidak dipindahkan.",
   "ui.page.access.action.interface_call": "Panggil antarmuka",
   "ui.page.access.action.click": "Klik",
   "ui.page.access.action.media_pause": "Jeda media",
@@ -1260,5 +1260,6 @@
   "ui.workspace.clear_final_title": "Hapus semua memori, benar?",
   "ui.workspace.clear_done": "{forgotten} dari {total} memori dihapus.",
   "ui.page.routines.invalid_schedule": "Jadwal tidak bisa dibaca; contoh: setiap hari jam 07.",
-  "ui.page.routines.schedule_hint": "Contoh: setiap hari jam 07"
+  "ui.page.routines.schedule_hint": "Contoh: setiap hari jam 07",
+  "ui.page.tools.find_limits": "Mencocokkan nama berkas (bukan bahasa alami) di Documents, Downloads, dan Desktop; kata 3+ karakter; maksimal 3 hasil; isi tidak dicari."
 }

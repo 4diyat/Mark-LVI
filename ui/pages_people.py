@@ -329,9 +329,11 @@ def build_tools(panel, page) -> None:
     # ── CARI BERKAS · BAHASA ALAMI ─────────────────────────────────────────
     panel._labels["tl_find_card"] = _at(page, QLabel, 24, 244, 412, 158, "")
     panel._labels["tl_find_header"] = _at(page, QLabel, 42, 256, 300, 18, "")
+    panel._labels["tl_find_note"] = _at(page, QLabel, 42, 276, 356, 18, "")
+    panel._labels["tl_find_note"].setWordWrap(True)
     panel._fields = getattr(panel, "_fields", {}) or {}
     field = QLineEdit(page)
-    field.setGeometry(40, 276, 380, 40)
+    field.setGeometry(40, 298, 380, 40)
     field.returnPressed.connect(lambda: panel._call("tools_find", field.text()))
     field.textChanged.connect(lambda _text: panel.invalidate_search())
     timer = QTimer(page)
@@ -341,7 +343,7 @@ def build_tools(panel, page) -> None:
     panel._fields["tl_find"] = field
     for index in range(3):
         panel._labels[f"tl_hit:{index}"] = _at(
-            page, QLabel, 60, 328 + index * 22, 356, 18, "")
+            page, QLabel, 60, 346 + index * 22, 356, 18, "")
 
     # ── SUSUN JENDELA: the card and its three clickable thumbnails ────────
     # The artboard draws three thumbnails (2 kolom / 3 kolom / Fokus). Each is

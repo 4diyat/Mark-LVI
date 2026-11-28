@@ -209,6 +209,10 @@ def paint_tools(panel, snap) -> None:
     for key in ("screenshot", "dictate"):
         panel._buttons[f"tl_quick:{key}"].setText(_t(f"ui.panel.quick.{key}"))
     labels["tl_find_header"].setText(_t("ui.page.tools.find"))
+    # R15: the card states its own limits — file NAMES under three folders,
+    # not a natural-language search. A person reads the limit, not a
+    # control that pretends to search more than it does.
+    labels["tl_find_note"].setText(_t("ui.page.tools.find_limits"))
     # `hits` is a PROPERTY (a tuple), not a method.
     hits = tuple(getattr(panel, "hits", ()) or ())
     status = getattr(panel, "search_status", "idle")
@@ -229,8 +233,9 @@ def paint_tools(panel, snap) -> None:
         button.setText(_t(f"ui.page.tools.snap_thumb{index + 1}"))
         button.setCheckable(True)
         button.setChecked(mode == active)
-    # The note states the current arrangement, so the card reads as a real
-    # choice rather than three unconnected thumbnails.
+    # R15: the note states the limit plainly — window arrangement is not in
+    # this build. The thumbnails record a preference; they do not move
+    # windows, and the card says so rather than implying a working control.
     labels["tl_snap_note"].setText(_t("ui.page.tools.snap_note",
                                       mode=_t(f"ui.page.tools.snap_{active}")))
 
