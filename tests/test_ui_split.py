@@ -134,6 +134,7 @@ def test_the_package_has_exactly_the_mockup_modules():
         # about actions, the other about settings. It is what keeps both
         # modules under the ceiling without inventing a "misc" file.
         "page_registry.py", "page_kit.py", "panel_target.py", "board_geometry.py",
+        "desktop_voice_card.py",
         "pages_build.py", "pages_paint.py", "pages_memory.py",
         "pages_memory_actions.py", "pages_people.py", "pages_admin.py",
         "pages_more.py", "pages_actions.py",
