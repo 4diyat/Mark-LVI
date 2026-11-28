@@ -56,21 +56,7 @@ def memory_forget(shell: "AmbientShell") -> bool:
     return ok
 
 
-def memory_clear(shell: "AmbientShell") -> bool:
-    """Board 9's "Hapus semua": every remembered fact, one at a time."""
-    from ui import pages_memory
-
-    rows = pages_memory.entries()
-    if not rows:
-        _say(shell, "Tidak ada memori untuk dihapus.")
-        return False
-    gone = 0
-    for entry in rows:
-        ok, _m = pages_memory.forget(str(entry.category or ""),
-                                     str(entry.key or ""))
-        gone += 1 if ok else 0
-    _say(shell, f"{gone} dari {len(rows)} memori dihapus.")
-    return gone == len(rows)
+from ui.pages_memory_actions import memory_add, memory_clear  # noqa: F401  (R13 split)
 
 
 def routines_pause(shell: "AmbientShell") -> bool:

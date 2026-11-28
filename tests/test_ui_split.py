@@ -135,7 +135,8 @@ def test_the_package_has_exactly_the_mockup_modules():
         # modules under the ceiling without inventing a "misc" file.
         "page_registry.py", "page_kit.py", "panel_target.py", "board_geometry.py",
         "pages_build.py", "pages_paint.py", "pages_memory.py",
-        "pages_people.py", "pages_admin.py", "pages_more.py", "pages_actions.py",
+        "pages_memory_actions.py", "pages_people.py", "pages_admin.py",
+        "pages_more.py", "pages_actions.py",
         # NOT A MOCKUP MODULE — a table that outgrew its page. Board 16 draws
         # fifteen plugin names a person reads; the mapping from module id to
         # catalogue key is fifteen lines of lookup, and putting it in

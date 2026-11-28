@@ -1180,7 +1180,7 @@
   "ui.workspace.memory_count": "{count} memori",
   "ui.workspace.unknown": "Tidak tersedia",
   "ui.workspace.expand": "Detail: {field_name}",
-  "ui.workspace.memory_details": "Kunci: {field_name}\nKonten: {value}\nDiperbarui: {updated}\nSumber: {unknown}\nKeyakinan: {unknown}",
+  "ui.workspace.memory_details": "Kunci: {field_name}\nKonten: {value}\nDiperbarui: {updated}",
   "ui.workspace.forget_one": "Lupakan memori ini",
   "ui.workspace.forget_named": "Lupakan: {field_name}",
   "ui.workspace.refresh": "Muat ulang",
@@ -1245,5 +1245,18 @@
   "ui.page.consent.verify.skip": "Melewati verifikasi",
   "ui.page.consent.verify.unavailable": "Permukaan verifikasi suara belum tersedia. Lewati untuk melanjutkan.",
   "ui.page.consent.summary.verify": "Verifikasi suara: dilewati.",
-  "ui.page.consent.desktop_unavailable": "Workspace desktop tidak dapat dibuka; panduan sudah terekam."
+  "ui.page.consent.desktop_unavailable": "Workspace desktop tidak dapat dibuka; panduan sudah terekam.",
+  "ui.workspace.memory_add": "Tambah memori",
+  "ui.workspace.memory_add_title": "Catat memori baru",
+  "ui.workspace.memory_add_category": "Kategori",
+  "ui.workspace.memory_add_key": "Kunci",
+  "ui.workspace.memory_add_value": "Konten",
+  "ui.workspace.memory_added": "Memori tersimpan.",
+  "ui.workspace.memory_add_failed": "Memori tidak tersimpan: {error}",
+  "ui.workspace.memory_add_blank": "Kunci dan konten tidak boleh kosong.",
+  "ui.workspace.clear_all": "Hapus semua",
+  "ui.workspace.clear_title": "Hapus semua memori?",
+  "ui.workspace.clear_confirm": "Ini menghapus setiap memori yang tersimpan. Tindakan ini tidak dapat diurungkan.\\n",
+  "ui.workspace.clear_final_title": "Hapus semua memori, benar?",
+  "ui.workspace.clear_done": "{forgotten} dari {total} memori dihapus."
 }
