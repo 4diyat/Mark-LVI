@@ -105,7 +105,7 @@ def _board_titles() -> dict:
         return {}
     # `more` is not in the registry's PAGES (it is the list itself).
     out = {"more": ("ui.page.more.title", "ui.page.more.subtitle")}
-    for key, _label_key, title_key, _board in PAGES:
+    for key, _label_key, title_key, _board, _group in PAGES:
         out[key] = (title_key, SUBTITLE_KEYS.get(key))
     return out
 

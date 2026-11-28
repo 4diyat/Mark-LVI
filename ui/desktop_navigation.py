@@ -17,6 +17,8 @@ from ui.hud_icons import icon
 from ui.hud_metrics import MetricsSampler
 from ui.hud_orb import MiniOrb
 from ui.hud_pages import Metric, ModulesPage, heading, tr
+from ui import tokens
+from core.panel_nav import NavHistory
 
 
 class DesktopWindow(QWidget):
@@ -46,7 +48,11 @@ class DesktopWorkspace:
         font_id = QFontDatabase.addApplicationFont(str(font_path))
         families = QFontDatabase.applicationFontFamilies(font_id) if font_id >= 0 else []
         if families:
-            self.window.setFont(QFont(families[0], 10))
+            self.window.setFont(QFont(families[0], tokens.DESKTOP_BASE))
+        # ONE navigation history for both surfaces (R5): the desktop sidebar
+        # and the tray panel share the same push/pop/truncate policy, so
+        # "Kembali" means the same thing wherever the user is.
+        self._nav = NavHistory("dashboard")
         self._build()
         self.sampler = MetricsSampler(self.owner, self._update_metrics)
         self.status_timer = QTimer(self.window)
@@ -83,6 +89,17 @@ class DesktopWorkspace:
         nav = QVBoxLayout(nav_body)
         nav.setContentsMargins(0, 0, 0, 0)
         nav.setSpacing(5)
+        # The back button lives at the top of the list, above the destinations,
+        # so the path is read top-to-bottom: where I am, where I came from.
+        self._back_button = QPushButton(tr('Kembali', 'Back'))
+        self._back_button.setObjectName('sideNav')
+        self._back_button.setIcon(icon('rotate-ccw', '#9ebbd7', 20))
+        self._back_button.setIconSize(QSize(20, 20))
+        self._back_button.setMinimumHeight(45)
+        self._back_button.setEnabled(False)
+        self._back_button.clicked.connect(self.go_back)
+        nav.addWidget(self._back_button)
+        nav.addSpacing(6)
         self.buttons = {}
         specs = [
             ('dashboard', tr('Beranda', 'Home'), 'house', True),
@@ -268,11 +285,46 @@ class DesktopWorkspace:
             return
         if page not in self.pages:
             return
+        # Record the move in the shared history BEFORE painting, so a later
+        # Kembali returns to the page we are leaving (R5).
+        self._nav.set_current(page)
         self.stack.setCurrentIndex(tuple(self.pages).index(page))
         if page in ('history', 'memory', 'security', 'routines', 'settings'):
             self.pages[page].refresh()
         for key, button in self.buttons.items():
             button.setChecked(key == page)
+        self._update_back_button()
+
+    def go_back(self):
+        if not self._nav.go_back():
+            return False
+        page = self._nav.current
+        if page not in self.pages:
+            return False
+        self.stack.setCurrentIndex(tuple(self.pages).index(page))
+        if page in ('history', 'memory', 'security', 'routines', 'settings'):
+            self.pages[page].refresh()
+        for key, button in self.buttons.items():
+            button.setChecked(key == page)
+        self._update_back_button()
+        return True
+
+    def _update_back_button(self):
+        if self._back_button is not None:
+            self._back_button.setEnabled(self._nav.can_go_back())
+
+    def mount_memory_detail(self, target) -> bool:
+        """The desktop's half of the shared detail route (R2).
+
+        The panel opens a memory detail by pushing `memory_one`; the desktop
+        opens the same detail by expanding the matching card in the workspace.
+        The route and the model (`MemoryTarget`) are shared; only the
+        container differs.
+        """
+        page = self.pages.get("memory")
+        if page is None:
+            return False
+        return page.expand_memory(target)
 
     def return_home(self):
         from ui.main_surface import open_main
@@ -354,43 +406,43 @@ def open_desktop(shell, page=None):
         return False
 
 
-_STYLE = '''
+_STYLE_TEMPLATE = '''
 QWidget#desktop { background:#050a12; color:#f1f6fd; }
 QFrame#desktopSide, QFrame#desktopContent { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #111c29,stop:1 #080e17); border:1px solid #344458; border-radius:18px; }
 QWidget#navBody, QWidget#desktopPage, QWidget#securityList, QScrollArea { background:transparent; border:0; }
 QLabel { color:#e9f3ff; background:transparent; }
-QLabel#desktopBrand { color:#74c2ff; font-size:21px; font-weight:700; letter-spacing:3px; }
-QLabel#desktopEyebrow { color:#a9bbce; font-size:11px; font-weight:600; letter-spacing:1px; }
-QLabel#desktopHeading, QLabel#pageTitle { color:#f3f8ff; font-size:32px; font-weight:700; }
-QLabel#desktopHint { color:#a4b5c7; font-size:12px; }
-QLabel#desktopMuted, QLabel#muted { color:#b9c8d9; font-size:14px; }
-QLabel#desktopCardTitle, QLabel#cardTitle { color:#ecf6ff; font-size:17px; font-weight:600; }
-QLabel#sideTitle { font-size:14px; font-weight:600; }
-QLabel#sideStatus { color:#b5c7d8; font-size:12px; }
-QLabel#accentIcon { color:#70bfff; font-size:22px; }
-QLabel#eyebrow { color:#aebfd0; font-size:11px; }
-QLabel#metricValue { color:#d5edff; font-size:15px; font-weight:600; }
+QLabel#desktopBrand { color:#74c2ff; font-size:%BRAND%px; font-weight:700; letter-spacing:3px; }
+QLabel#desktopEyebrow { color:#a9bbce; font-size:%LABEL%px; font-weight:600; letter-spacing:1px; }
+QLabel#desktopHeading, QLabel#pageTitle { color:#f3f8ff; font-size:%HEADING%px; font-weight:700; }
+QLabel#desktopHint { color:#a4b5c7; font-size:%META%px; }
+QLabel#desktopMuted, QLabel#muted { color:#b9c8d9; font-size:%BODY%px; }
+QLabel#desktopCardTitle, QLabel#cardTitle { color:#ecf6ff; font-size:%CARDTITLE%px; font-weight:600; }
+QLabel#sideTitle { font-size:%BODY%px; font-weight:600; }
+QLabel#sideStatus { color:#b5c7d8; font-size:%META%px; }
+QLabel#accentIcon { color:#70bfff; font-size:%DISPLAY%px; }
+QLabel#eyebrow { color:#aebfd0; font-size:%LABEL%px; }
+QLabel#metricValue { color:#d5edff; font-size:%BODY%px; font-weight:600; }
 QFrame#settingsCard, QFrame#toolPanel, QFrame#routineCard, QFrame#routineBuilder { background:#111f2e; border:1px solid #3b5065; border-radius:12px; }
-QLabel#routineTime { color:#8ccfff; font-size:14px; }
+QLabel#routineTime { color:#8ccfff; font-size:%BODY%px; }
 QLineEdit#routineInput { background:#0b1623; color:#e9f3ff; border:1px solid #46627c; border-radius:8px; padding:10px; }
 QFrame#securityPanel { background:#0d1824; border:1px solid #354a60; border-radius:14px; }
 QFrame#securityRisk, QFrame#securityInfo, QFrame#securityEvent { background:#142231; border:1px solid #3c5267; border-radius:10px; }
 QFrame#securityRisk[risk="safe"] { border-color:#386e5b; background:#132a29; }
 QFrame#securityRisk[risk="medium"] { border-color:#776344; background:#29281f; }
 QFrame#securityRisk[risk="risky"] { border-color:#754b51; background:#2a2027; }
-QLabel#securityCount { font-size:24px; font-weight:700; }
-QLabel#desktopSubheading { font-size:23px; font-weight:700; }
+QLabel#securityCount { font-size:%DISPLAY%px; font-weight:700; }
+QLabel#desktopSubheading { font-size:%DISPLAY%px; font-weight:700; }
 QComboBox#securityFilter { color:#deecf9; background:#162435; border:1px solid #405b75; border-radius:8px; padding:7px 12px; }
 QFrame#historyCard, QFrame#memoryCard { background:#111e2c; border:1px solid #354a60; border-radius:12px; }
 QLabel#memoryCategory, QLabel#workspaceCount { color:#88caff; border:1px solid #385f82; border-radius:10px; padding:7px 10px; }
-QLabel#memoryValue { color:#ecf6ff; font-size:15px; }
-QLabel#memoryDetails, QLabel#workspaceStatus { color:#c0d0e0; font-size:14px; }
+QLabel#memoryValue { color:#ecf6ff; font-size:%BODY%px; }
+QLabel#memoryDetails, QLabel#workspaceStatus { color:#c0d0e0; font-size:%BODY%px; }
 QLabel#memoryDetails { background:#0b1723; border:1px solid #30485d; border-radius:10px; padding:14px; }
 QLabel#workspaceIcon { background:#142b41; border:1px solid #2a4c6c; border-radius:10px; }
 QPushButton#workspaceButton, QPushButton#expand, QPushButton#danger { color:#d3e8fa; background:#15283c; border:1px solid #456887; border-radius:9px; padding:9px 14px; }
 QPushButton#workspaceButton:hover, QPushButton#expand:hover { border-color:#78bfff; }
 QPushButton#workspaceButton:checked { color:#edf7ff; background:#1d4e7d; border-color:#69bfff; }
-QCheckBox { color:#d1e5f6; font-size:14px; spacing:8px; }
+QCheckBox { color:#d1e5f6; font-size:%BODY%px; spacing:8px; }
 QCheckBox::indicator { width:16px; height:16px; border:1px solid #7392ae; border-radius:4px; background:#101b2b; }
 QCheckBox::indicator:checked { background:#328ee9; border-color:#8dd0ff; }
 QPushButton#danger { color:#ffb27d; border-color:#966244; background:#291e1a; }
@@ -398,9 +450,11 @@ QPushButton#workspaceButton:disabled, QPushButton#danger:disabled { color:#75889
 QMessageBox { background:#101c2b; color:#edf6ff; }
 QMessageBox QPushButton { color:#edf6ff; background:#1c344d; border:1px solid #587693; border-radius:8px; padding:8px 18px; }
 QMessageBox QPushButton:hover { border-color:#81c9ff; }
+QMessageBox QLabel { color:#cbd9e8; font-size:%BODY%px; }
+QMessageBox QLabel#qt_msgbox_label { color:#edf5ff; font-size:%CARDTITLE%px; font-weight:700; }
 QLineEdit#workspaceSearch { color:#edf6ff; background:#0c1724; border:1px solid #3a536d; border-radius:10px; padding:9px 14px; min-width:220px; }
 QFrame#sessionCard { background:#101b29; border:1px solid #334b63; border-radius:12px; }
-QPushButton#sideNav { background:transparent; border:1px solid transparent; border-radius:10px; color:#c3d1df; text-align:left; padding:8px 13px; font-size:14px; }
+QPushButton#sideNav { background:transparent; border:1px solid transparent; border-radius:10px; color:#c3d1df; text-align:left; padding:8px 13px; font-size:%BODY%px; }
 QPushButton#sideNav:hover { background:#14283e; }
 QPushButton#sideNav:checked { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #16457b,stop:1 #112235); border:1px solid #3d8bd0; color:#e1f3ff; }
 QPushButton#sideNav:disabled { color:#748498; }
@@ -413,3 +467,17 @@ QScrollBar:vertical { background:#101b28; width:8px; margin:0; }
 QScrollBar::handle:vertical { background:#526d88; border-radius:4px; min-height:30px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
 '''
+
+# FONT SIZES ARE TOKENS, NOT LITERALS. The template above writes `%ROLE%` in
+# place of every `font-size`, and this is where the numbers come from — one
+# source (`ui.tokens`), so a page cannot invent a thirteenth desktop size. The
+# placeholder-and-replace form is deliberate: an f-string would require escaping
+# every CSS brace in the sheet, and a sheet this size is where that breaks.
+_STYLE = (_STYLE_TEMPLATE
+          .replace("%BRAND%", str(tokens.DESKTOP_BRAND))
+          .replace("%LABEL%", str(tokens.DESKTOP_LABEL))
+          .replace("%META%", str(tokens.DESKTOP_META))
+          .replace("%BODY%", str(tokens.DESKTOP_BODY))
+          .replace("%CARDTITLE%", str(tokens.DESKTOP_CARD_TITLE))
+          .replace("%DISPLAY%", str(tokens.DESKTOP_DISPLAY))
+          .replace("%HEADING%", str(tokens.DESKTOP_HEADING)))

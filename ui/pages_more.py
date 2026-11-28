@@ -1,10 +1,12 @@
-"""The list that reaches every board page: "Lainnya".
+"""The list that reaches every board page, grouped by what the page is FOR.
 
-WHY A LIST AND NOT A ROW OF TABS
-    Thirteen pages cannot sit in a 460 px tab strip — the labels would collide at
-    about the sixth. A list is what the panel already draws (board 5's quick
-    actions, board 6's permission rows), so this page invents no new shape: it is
-    the same 72 px row, one per page, with the board's own name on it.
+WHY GROUPS AND NOT A FLAT GRID (R3)
+    Thirteen pages in one flat 2-column grid made every page as discoverable as
+    every other — Brand sat beside Memori, Gestur beside Rutinitas — so a user
+    could not tell where to look for a setting. `docs/design/02-screens.md`
+    already names three groups ("13 halaman, 3 kelompok"); this page turns that
+    into the structure of the list: a segment per group at the top, and below it
+    a scroll list of the pages in the group you are looking at.
 
 WHY A PAGE AND NOT THE ORB MENU
     The orb's menu is board 4's "menu cepat" and is deliberately short — the
@@ -12,48 +14,42 @@ WHY A PAGE AND NOT THE ORB MENU
     make it a menu of fifteen, which is not quick and is not what that artboard
     draws. The panel holds the long list instead.
 
-TWO COLUMNS, SIX ROWS. Thirteen pages do not fit one column of eight, and a
-scroll inside a 660 px popup is a scroll nobody performs — the same reason the
-history page draws four rows rather than a scroll area. Two columns of seven
-with the last cell left empty fits thirteen exactly and reads top-down, then
-across.
+THE GROUP COLUMN IS THE SOURCE OF TRUTH
+    The groups are NOT a second list. They live as a column on each row of
+    `page_registry.PAGES`, and `group_pages` / `grouped_pages` derive the
+    structure from it. A page cannot be in two groups or missing from all of
+    them, because there is only one list to forget.
 """
 from __future__ import annotations
 
+from ui.components import scroll_list
+from ui.page_kit import BODY_TOP, CARD_H, MARGIN, ROW_PITCH, at
+from ui.page_registry import GROUPS, PAGE_BOARD, PAGE_LABEL, group_pages
 from ui.tray_pages import GEOMETRY, _at
 
-from ui.page_kit import BODY_TOP, CARD_H, MARGIN, ROW_PITCH, at
-from ui.page_registry import PAGES
+# Three group segments across the 412 px content width: 3 * 132 + 2 * 8 = 412.
+SEG_W = 132
+SEG_GAP = 8
+SEG_H = 34
+SEG_Y = 80
 
-# Two columns of seven: 13 pages, one cell spare.
-COLUMNS = 2
-PER_COLUMN = 7
-COL_W = 198                     # (412 − 16) / 2
-COL_GAP = 16
+# A row in the group list: the board's own 72 px row, one per page.
+ROW_H = 52
+LIST_X = MARGIN
+LIST_W = GEOMETRY["more_list"][2]
+LIST_Y = GEOMETRY["more_list"][1]
+LIST_H = GEOMETRY["more_list"][3]
 
 
-def cells() -> list[tuple[int, int, int, int]]:
-    """(x, y, w, h) for every page cell, in reading order.
-
-    Column-major: the first seven pages fill the left column, the rest the right.
-    Row-major was tried and read badly — board 5's list is a single column, so a
-    user scanning for a name goes DOWN first, and a row-major grid put every
-    other page one step to the right of the name they were reading.
-    """
-    out = []
-    for index in range(len(PAGES)):
-        column, row = divmod(index, PER_COLUMN)
-        x = MARGIN + column * (COL_W + COL_GAP)
-        y = BODY_TOP + 14 + row * ROW_PITCH
-        out.append((int(x), int(y), int(COL_W), int(CARD_H)))
-    return out
+def _segment_rect(index: int) -> tuple[int, int, int, int]:
+    x = LIST_X + index * (SEG_W + SEG_GAP)
+    return (x, SEG_Y, SEG_W, SEG_H)
 
 
 def build_more(panel, page) -> None:
-    """The page that lists the pages."""
+    """The page that lists the pages, grouped."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QLabel, QPushButton
-
 
     page.hide()
     panel._pages["more"] = page
@@ -62,24 +58,26 @@ def build_more(panel, page) -> None:
     panel._labels["more_head"] = at(page, QLabel, g["more_head"], "")
     panel._labels["more_sub"] = at(page, QLabel, g["more_sub"], "")
 
-    for (key, label_key, _title, board), rect in zip(PAGES, cells()):
+    # One segment per group; the active one is filled by `_paint_more`.
+    for index, (group, _label_key) in enumerate(GROUPS):
         button = QPushButton("", page)
-        button.setGeometry(*rect)
-        # The page's own name, and its artboard number: this list is also how a
-        # reader checks a page against the sheet, so the number belongs on it.
-        panel._labels[f"more_board:{key}"] = _at(
-            page, QLabel, rect[0] + 14, rect[1] + 10, rect[2] - 28, 16, "")
-        panel._labels[f"more_name:{key}"] = _at(
-            page, QLabel, rect[0] + 14, rect[1] + 30, rect[2] - 28, 22, "")
-        for label in (panel._labels[f"more_name:{key}"],
-                      panel._labels[f"more_board:{key}"]):
-            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        button.setGeometry(*_segment_rect(index))
+        button.setCheckable(True)
         button.clicked.connect(
-            lambda _checked=False, k=key: panel._call("page", k))
-        panel._buttons[f"more:{key}"] = button
+            lambda _checked=False, grp=group: panel.select_more_group(grp))
+        panel._buttons[f"more_group:{group}"] = button
+
+    # The scroll list of the active group's pages. Pin the inner widget's width
+    # to the list so the layout hands each row the list width rather than a
+    # wide size hint — an off-panel row is invisible.
+    viewport, layout = scroll_list(
+        page, x=LIST_X, y=LIST_Y, width=LIST_W, height=LIST_H)
+    layout.parentWidget().setFixedWidth(LIST_W)
+    panel._more_list_viewport = viewport
+    panel._more_list_layout = layout
 
     workspace = QPushButton("", page)
-    workspace.setGeometry(238, 508, 198, 62)
+    workspace.setGeometry(*g["more_workspace"])
     workspace.clicked.connect(lambda: panel._call("open_workspace"))
     panel._buttons["more_workspace"] = workspace
 
@@ -88,5 +86,57 @@ def build_more(panel, page) -> None:
     back.clicked.connect(lambda _checked=False: panel.go_back())
     panel._buttons["more_back"] = back
 
+    # The first group is the default; the list is built to match.
+    panel.select_more_group(GROUPS[0][0])
 
-__all__ = ["COLUMNS", "PER_COLUMN", "build_more", "cells"]
+
+def build_group_list(panel, group: str) -> None:
+    """Fill the list with the pages of `group`, clearing whatever was there.
+
+    Rows are placed with explicit `setGeometry`, not managed by a layout. A
+    layout-managed widget keeps its size hint until the layout is processed,
+    and a row wider than the panel is invisible — the bounds test checks before
+    any event is processed, so the geometry has to be correct immediately.
+    """
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QLabel, QPushButton
+
+    inner = panel._more_list_layout.parentWidget()
+
+    # Remove the previous group's rows before adding the new one.
+    for key in getattr(panel, "_more_group_keys", ()):
+        for store in (panel._buttons, panel._labels):
+            store.pop(f"more:{key}", None)
+            store.pop(f"more_board:{key}", None)
+            store.pop(f"more_name:{key}", None)
+        widget = inner.findChild(QPushButton, f"more:{key}")
+        if widget is not None:
+            widget.deleteLater()
+
+    pitch = ROW_H + 8
+    keys = group_pages(group)
+    for index, key in enumerate(keys):
+        button = QPushButton("", inner)
+        button.setObjectName(f"more:{key}")
+        button.setGeometry(0, index * pitch, LIST_W, ROW_H)
+        button.clicked.connect(
+            lambda _checked=False, k=key: panel._call("page", k))
+        panel._buttons[f"more:{key}"] = button
+        # The board's own name and artboard number ride on the row, the way the
+        # flat grid carried them: the number is how a reader checks a page.
+        panel._labels[f"more_board:{key}"] = _at(
+            button, QLabel, 14, 8, LIST_W - 28, 16, "")
+        panel._labels[f"more_name:{key}"] = _at(
+            button, QLabel, 14, 28, LIST_W - 28, 22, "")
+        for label in (panel._labels[f"more_board:{key}"],
+                      panel._labels[f"more_name:{key}"]):
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    panel._more_group_keys = list(keys)
+    # Size the inner widget to its content so the viewport scrolls when a
+    # group outgrows the list box (no group does yet, but the box must grow).
+    inner.setFixedWidth(LIST_W)
+    inner.setMinimumHeight(len(keys) * pitch)
+
+
+__all__ = ["SEG_W", "SEG_H", "ROW_H", "build_more", "build_group_list"]

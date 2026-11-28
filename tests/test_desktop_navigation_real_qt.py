@@ -77,3 +77,48 @@ home.close()
     if result.returncode == 77:
         pytest.skip('PyQt6 or its system libraries are unavailable')
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_desktop_back_button_walks_the_shared_history():
+    code = r'''
+import sys
+try:
+    from PyQt6.QtWidgets import QApplication
+except ImportError:
+    sys.exit(77)
+from core import i18n
+i18n.set_locale('id')
+from ui.shell import AmbientShell
+from ui.main_surface import open_main
+app = QApplication([]); app.setQuitOnLastWindowClosed(False)
+shell = AmbientShell(face_path='', assistant_name='JARVIS', app=app)
+assert open_main(shell)
+home = shell._main_surface
+home.workspace_button.click(); app.processEvents()
+desktop = shell._desktop_workspace
+# At the root the back button is disabled and there is nowhere to return to.
+assert desktop.current_page() == 'dashboard'
+assert not desktop._back_button.isEnabled()
+assert not desktop.go_back()
+# Push a path: dashboard → history → memory, then back through it.
+desktop.buttons['history'].click(); app.processEvents()
+assert desktop.current_page() == 'history'
+desktop.buttons['memory'].click(); app.processEvents()
+assert desktop.current_page() == 'memory'
+assert desktop._back_button.isEnabled()
+assert desktop.go_back() and desktop.current_page() == 'history'
+assert desktop.go_back() and desktop.current_page() == 'dashboard'
+assert not desktop._back_button.isEnabled()
+# The back button click drives the same path as go_back.
+desktop.buttons['routines'].click(); app.processEvents()
+desktop._back_button.click(); app.processEvents()
+assert desktop.current_page() == 'dashboard'
+home.close()
+'''
+    env = os.environ.copy()
+    env['QT_QPA_PLATFORM'] = 'offscreen'
+    result = subprocess.run([sys.executable, '-c', code], env=env,
+                            capture_output=True, text=True, timeout=30)
+    if result.returncode == 77:
+        pytest.skip('PyQt6 or its system libraries are unavailable')
+    assert result.returncode == 0, result.stdout + result.stderr

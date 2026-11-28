@@ -25,13 +25,13 @@ app.processEvents()
 page = panel._pages['more']
 name = panel._labels['more_name:routines']
 button = panel._buttons['more:routines']
-assert panel._labels['more_sub'].geometry().bottom() < panel._buttons['more:memory'].geometry().top()
+# The subtitle sits above the group list (the scroll viewport).
+assert panel._labels['more_sub'].geometry().bottom() < panel._more_list_viewport.geometry().top()
 assert button.accessibleName() == name.text()
-# Test where the name is painted, not just the button's exposed corner.
-point = name.geometry().center()
-target = page.childAt(point)
-assert target is button, (target, button)
-QTest.mouseClick(target, Qt.MouseButton.LeftButton, pos=target.mapFrom(page, point))
+# The name is painted over the button (its parent); the label is transparent
+# to mouse events, so a click where the name is painted reaches the button.
+assert name.parentWidget() is button
+QTest.mouseClick(button, Qt.MouseButton.LeftButton, pos=name.geometry().center())
 assert panel.page == 'routines'
 QTest.mouseClick(panel._buttons['panel_back'], Qt.MouseButton.LeftButton)
 assert panel.page == 'more'

@@ -15,6 +15,12 @@ from __future__ import annotations
 
 import colorsys
 
+# The palette values are written ONCE, in `ui/palette.py`. `class C` below is
+# the mutable runtime view: it starts from `palette.APP` and `apply_ui_accent`
+# hue-shifts the hue-linked keys at runtime. The source of the defaults does
+# not move when the user picks an accent — it lives in `palette.APP`.
+from ui import palette
+
 # Imported at the call site in `qcol`, so `ui.theme` — and therefore every
 # module that reads the palette — is importable on a machine with no PyQt6.
 # The contrast tests and the structural tests both need the COLOURS, not a
@@ -24,44 +30,46 @@ import colorsys
 class C:
     # ── New-UI palette (design/new-ui-proposal) ─────────────────────────────
     # The agreed mockups render a deep blue-black ambient with a bright blue
-    # accent (not the old neutral-dark + cyan-orange sheet). These tokens are
-    # read by every widget and painter, so they are the single source of the
-    # new look; the structural tests that pin colour compare against these.
-    BG        = "#0c0d11"
-    PANEL     = "#101820"
-    PANEL2    = "#14181c"
-    BORDER    = "#1c2028"
-    BORDER_B  = "#2a3240"
-    BORDER_A  = "#243040"
-    PRI       = "#3486fe"
-    PRI_DIM   = "#1c79e1"
-    PRI_GHO   = "#0a2a55"
-    ACC       = "#ff9a40"
-    ACC2      = "#ffcc00"
-    GREEN     = "#1fe393"
-    GREEN_D   = "#15a872"
-    RED       = "#f44a42"
-    MUTED_C   = "#e73f39"
-    TEXT      = "#ffffff"
-    TEXT_DIM  = "#5e636c"
-    TEXT_MED  = "#878f9e"
-    WHITE     = "#ffffff"
-    DARK      = "#0c0d11"
-    BAR_BG    = "#14181c"
+    # accent. The VALUES are not written here — they are written once in
+    # `ui/palette.py` and read from there. `class C` is the mutable runtime
+    # view: `apply_ui_accent` below hue-shifts the hue-linked keys, and the
+    # structural tests that pin colour compare against these (which start as
+    # the `palette.APP` defaults).
+    BG        = palette.APP["BG"]
+    PANEL     = palette.APP["PANEL"]
+    PANEL2    = palette.APP["PANEL2"]
+    BORDER    = palette.APP["BORDER"]
+    BORDER_B  = palette.APP["BORDER_B"]
+    BORDER_A  = palette.APP["BORDER_A"]
+    PRI       = palette.APP["PRI"]
+    PRI_DIM   = palette.APP["PRI_DIM"]
+    PRI_GHO   = palette.APP["PRI_GHO"]
+    ACC       = palette.APP["ACC"]
+    ACC2      = palette.APP["ACC2"]
+    GREEN     = palette.APP["GREEN"]
+    GREEN_D   = palette.APP["GREEN_D"]
+    RED       = palette.APP["RED"]
+    MUTED_C   = palette.APP["MUTED_C"]
+    TEXT      = palette.APP["TEXT"]
+    TEXT_DIM  = palette.APP["TEXT_DIM"]
+    TEXT_MED  = palette.APP["TEXT_MED"]
+    WHITE     = palette.APP["WHITE"]
+    DARK      = palette.APP["DARK"]
+    BAR_BG    = palette.APP["BAR_BG"]
     # Neutral desktop chrome is independent of the customizable HUD accent.
-    DESKTOP_PANEL = "#15212f"
-    DESKTOP_SIDEBAR = "#1b2a3b"
-    DESKTOP_BAR = "#0b1725"
-    DESKTOP_BORDER = "#3b5269"
-    DESKTOP_TEXT = "#eef5fd"
-    DESKTOP_MUTED = "#aabbd0"
-    DESKTOP_DOCK = "#25384d"
-    DOCK_BLUE = "#268ce3"
-    DOCK_TEAL = "#287eac"
-    DOCK_PURPLE = "#646e9a"
-    DOCK_CHARCOAL = "#485e73"
-    DOCK_GREEN = "#417f85"
-    DOCK_ORANGE = "#8b746a"
+    DESKTOP_PANEL    = palette.APP["DESKTOP_PANEL"]
+    DESKTOP_SIDEBAR  = palette.APP["DESKTOP_SIDEBAR"]
+    DESKTOP_BAR      = palette.APP["DESKTOP_BAR"]
+    DESKTOP_BORDER   = palette.APP["DESKTOP_BORDER"]
+    DESKTOP_TEXT     = palette.APP["DESKTOP_TEXT"]
+    DESKTOP_MUTED    = palette.APP["DESKTOP_MUTED"]
+    DESKTOP_DOCK     = palette.APP["DESKTOP_DOCK"]
+    DOCK_BLUE      = palette.APP["DOCK_BLUE"]
+    DOCK_TEAL      = palette.APP["DOCK_TEAL"]
+    DOCK_PURPLE    = palette.APP["DOCK_PURPLE"]
+    DOCK_CHARCOAL  = palette.APP["DOCK_CHARCOAL"]
+    DOCK_GREEN     = palette.APP["DOCK_GREEN"]
+    DOCK_ORANGE    = palette.APP["DOCK_ORANGE"]
 
 
 def workspace_stylesheet() -> str:

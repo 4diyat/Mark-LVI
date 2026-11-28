@@ -133,3 +133,60 @@ desktop.close(); home.close(); undo.clear()
     if result.returncode == 77:
         pytest.skip('PyQt6 or its system libraries are unavailable')
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_desktop_memory_detail_uses_the_shared_route(tmp_path):
+    """Opening a memory card on the desktop goes through the canonical route
+    (R2): the same `open_memory_detail` the panel calls, resolving to the
+    same `MemoryTarget` model — only the container (an expanded card) differs."""
+    code = r'''
+import os, sys, threading, time
+from pathlib import Path
+try:
+    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtTest import QTest
+except ImportError:
+    sys.exit(77)
+from core import i18n
+from core.detail_route import MemoryTarget
+from memory import memory_manager as memory
+from ui.shell import AmbientShell
+from ui.main_surface import open_main
+app = QApplication([]); app.setQuitOnLastWindowClosed(False)
+i18n.set_locale('en')
+memory.MEMORY_PATH = Path(os.environ['JARVIS_STATE_DIR']) / 'memory.json'
+memory.update_memory({'notes': {'name': '<b>Ada</b>'}, 'preferences': {'tea': 'green tea'}})
+shell = AmbientShell(face_path='', assistant_name='JARVIS', app=app)
+assert open_main(shell)
+home = shell._main_surface
+home.nav_buttons['memory'].click(); app.processEvents()
+desktop = shell._desktop_workspace; mem = desktop.memory
+end = time.monotonic() + 4
+while mem._loading and time.monotonic() < end:
+    app.processEvents(); QTest.qWait(5)
+card = next(c for c in mem.memory_cards if c.row['key'] == 'name')
+# Capture the target the route hands to the desktop's mount.
+captured = []
+original = mem.expand_memory
+def capture(target):
+    captured.append(target)
+    return original(target)
+mem.expand_memory = capture
+card.expand.click(); app.processEvents()
+# The expand click routed through open_memory_detail with the canonical model.
+assert captured and captured[0] == MemoryTarget('notes', 'name'), captured
+assert card.details.isVisible()
+# The workspace's own mount opens the same target to the same card.
+card2 = next(c for c in mem.memory_cards if c.row['key'] == 'tea')
+assert desktop.mount_memory_detail(MemoryTarget('preferences', 'tea')) is True
+assert card2.details.isVisible()
+assert desktop.mount_memory_detail(MemoryTarget('notes', 'missing')) is False
+desktop.close(); home.close()
+'''
+    env = os.environ.copy()
+    env.update(QT_QPA_PLATFORM='offscreen', JARVIS_STATE_DIR=str(tmp_path))
+    result = subprocess.run([sys.executable, '-c', code], env=env,
+                            capture_output=True, text=True, timeout=30)
+    if result.returncode == 77:
+        pytest.skip('PyQt6 or its system libraries are unavailable')
+    assert result.returncode == 0, result.stdout + result.stderr

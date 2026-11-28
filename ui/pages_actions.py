@@ -65,9 +65,9 @@ def memory_clear(shell: "AmbientShell") -> bool:
         _say(shell, "Tidak ada memori untuk dihapus.")
         return False
     gone = 0
-    for row in rows:
-        ok, _m = pages_memory.forget(str(row.get("category") or ""),
-                                     str(row.get("key") or ""))
+    for entry in rows:
+        ok, _m = pages_memory.forget(str(entry.category or ""),
+                                     str(entry.key or ""))
         gone += 1 if ok else 0
     _say(shell, f"{gone} dari {len(rows)} memori dihapus.")
     return gone == len(rows)

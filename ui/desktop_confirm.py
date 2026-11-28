@@ -1,12 +1,15 @@
 """Two explicit, default-cancel decisions for sensitive desktop actions."""
 
+from ui import tokens
+
 # Same dark surfaces and blue accents as the workspace. This deliberately keeps
 # QMessageBox's accessible native roles and keyboard behaviour; appearance must
 # not turn Return, Escape or a window close into unintended approval.
-DIALOG_STYLE = '''
+# Font sizes are tokens (see ui.tokens desktop scale), not literals.
+_DIALOG_STYLE_TEMPLATE = '''
 QMessageBox { background: #101c2a; color: #edf5ff; }
-QMessageBox QLabel { color: #cbd9e8; font-size: 14px; }
-QMessageBox QLabel#qt_msgbox_label { color: #edf5ff; font-size: 18px; font-weight: 700; }
+QMessageBox QLabel { color: #cbd9e8; font-size: %BODY%px; }
+QMessageBox QLabel#qt_msgbox_label { color: #edf5ff; font-size: %CARDTITLE%px; font-weight: 700; }
 QMessageBox QLabel#qt_msgbox_informativelabel { min-width: 340px; }
 QMessageBox QPushButton { min-width: 112px; min-height: 38px; padding: 3px 14px;
     color: #d9e9fa; background: #182b3d; border: 1px solid #466d8d; border-radius: 8px; }
@@ -15,6 +18,10 @@ QMessageBox QPushButton:focus { border: 2px solid #8bcbff; }
 QMessageBox QPushButton#confirmProceed { background: #3b222a; border: 1px solid #bd6674; color:#ffe7e9; }
 QMessageBox QPushButton#confirmProceed:hover { background: #5b303b; }
 '''
+
+DIALOG_STYLE = (_DIALOG_STYLE_TEMPLATE
+                .replace("%BODY%", str(tokens.DESKTOP_BODY))
+                .replace("%CARDTITLE%", str(tokens.DESKTOP_CARD_TITLE)))
 
 
 def style_dialog(dialog):

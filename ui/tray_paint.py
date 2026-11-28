@@ -161,27 +161,53 @@ def paint_board_pages(panel, snap) -> None:
 
 
 def _paint_more(panel) -> None:
-    """The list of pages: one name and one board number per cell."""
-    from ui.page_registry import PAGE_BOARD, PAGE_LABEL, PAGES
+    """The grouped list of pages: a lit group segment, then its pages.
 
+    Only the pages of the active group are painted — the list is rebuilt by
+    `select_more_group`, so the rows on screen are exactly the group's rows.
+    """
+    from ui.page_registry import GROUPS, PAGE_BOARD, PAGE_LABEL, group_pages
+
+    pal = PALETTES[panel._theme]
     labels = panel._labels
     labels["more_head"].setText(_t("ui.page.more.title"))
-    labels["more_sub"].setText(_t("ui.page.more.subtitle", count=len(PAGES)))
-    for key, label_key, _title, board in PAGES:
+    active_group = getattr(panel, "_more_group", "") or GROUPS[0][0]
+    group_pages_list = group_pages(active_group)
+    labels["more_sub"].setText(
+        _t("ui.page.more.subtitle", count=len(group_pages_list)))
+
+    # Mark the active group segment; the others stay outlines.
+    for group, _label_key in GROUPS:
+        button = panel._buttons.get(f"more_group:{group}")
+        if button is None:
+            continue
+        if group == active_group:
+            button.setChecked(True)
+            button.setStyleSheet(
+                f"background:{pal['accent']};color:{pal['on_accent']};"
+                f"border:none;border-radius:9px;font-weight:600;")
+        else:
+            button.setChecked(False)
+            button.setStyleSheet(
+                f"background:transparent;color:{pal['muted']};"
+                f"border:1px solid {pal['line']};border-radius:9px;")
+
+    for key in group_pages_list:
         name = labels.get(f"more_name:{key}")
         if name is not None:
             name.setText(_t(PAGE_LABEL[key]))
-            name.setStyleSheet(f"color:{PALETTES[panel._theme]['text']};")
+            name.setStyleSheet(f"color:{pal['text']};")
         number = labels.get(f"more_board:{key}")
         if number is not None:
             number.setText(f"BOARD {PAGE_BOARD[key]:02d}")
-            number.setStyleSheet(f"color:{PALETTES[panel._theme]['muted']};")
+            number.setStyleSheet(f"color:{pal['muted']};")
         button = panel._buttons.get(f"more:{key}")
         if button is not None:
             button.setText("")
             button.setAccessibleName(_t(PAGE_LABEL[key]))
     panel._buttons["more_workspace"].setText(_t("ui.workspace.open"))
-    panel._buttons["more_workspace"].setEnabled(callable(panel._actions.get("open_workspace")))
+    panel._buttons["more_workspace"].setEnabled(
+        callable(panel._actions.get("open_workspace")))
     panel._buttons["more_back"].setText(_t("ui.page.more.back"))
 
 
