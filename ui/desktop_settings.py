@@ -20,8 +20,13 @@ class SettingsPage(QWidget):
         self.records = None
         self.cards = []
         self.page_index = 0
-        root = QVBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(14)
-        root.addWidget(heading(tr('Pengaturan', 'Settings'), 'desktopHeading'))
+        # R11: three-band frame — the settings heading stays fixed; the
+        # navigation grid and the stacked tab pages scroll.
+        from ui.components import desktop_frame, desktop_head
+        head = desktop_head()
+        head.addWidget(heading(tr('Pengaturan', 'Settings'), 'desktopHeading'))
+        body = QVBoxLayout()
+        body.setSpacing(14)
         nav = QGridLayout()
         self.access_button = self.button(tr('Aksesibilitas', 'Accessibility'), lambda: self.show_tab(0))
         self.plugins_button = self.button(tr('Plugin dan perangkat', 'Plugins and devices'), lambda: self.show_tab(1))
@@ -29,12 +34,17 @@ class SettingsPage(QWidget):
         self.appearance_button = self.button(tr('Tampilan panel', 'Tray appearance'), lambda: self.show_tab(3))
         for i, b in enumerate((self.access_button, self.plugins_button, self.gesture_button, self.appearance_button)):
             nav.addWidget(b, i // 2, i % 2)
-        nav.setColumnStretch(2, 1); root.addLayout(nav)
-        self.tabs = QStackedWidget(); root.addWidget(self.tabs)
-        self.tabs.addWidget(self._access()); self.tabs.addWidget(self._plugins()); self.tabs.addWidget(self._gesture())
+        nav.setColumnStretch(2, 1)
+        body.addLayout(nav)
+        self.tabs = QStackedWidget()
+        body.addWidget(self.tabs)
+        self.tabs.addWidget(self._access())
+        self.tabs.addWidget(self._plugins())
+        self.tabs.addWidget(self._gesture())
         from ui.desktop_appearance import AppearancePage
-        self.appearance = AppearancePage(self.shell); self.tabs.addWidget(self.appearance)
-        root.addStretch()
+        self.appearance = AppearancePage(self.shell)
+        self.tabs.addWidget(self.appearance)
+        desktop_frame(self, head=head, body=body)
         self.show_tab(0)
 
     @staticmethod
