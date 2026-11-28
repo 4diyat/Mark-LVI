@@ -7,46 +7,50 @@ honest about the one step it had, but it was not the four-step flow the artboard
 promises. This module is the ladder.
 
 WHY THE DECISION IS PURE
-    The four steps are: a welcome (informational), the microphone consent, the
-    presence mode, and a summary. Two of them write to a store (consent, mode);
-    two are navigation. Deciding where the flow is, whether a step counts as
-    done or skipped, and what the summary says is all arithmetic over a record
-    — so it lives here, with no Qt and no config file, and the tests can drive
-    every path without a widget or a backend.
+    The four steps are: the presence mode, the microphone consent, the
+    (optional) voice verification, and a summary. Two of them write to a store
+    (consent, mode); two are navigation or an attempt. Deciding where the flow
+    is, whether a step counts as done or skipped, and what the summary says is
+    all arithmetic over a record — so it lives here, with no Qt and no config
+    file, and the tests can drive every path without a widget or a backend.
 
-THE FOUR STEPS, IN ORDER
-    welcome   the introduction. No decision to record; "next" completes it.
-    mic       the microphone consent. `allow` records consent; `deny` skips it
-              (a refusal is not the same as never being asked, but neither is
-              a skip a stored consent — the summary says which).
+THE FOUR STEPS, IN ORDER (R4: presence leads, because choosing how JARVIS is
+present is the first decision a user makes)
     presence  the presence mode (active / focus / quiet). Picking one records
               the choice; this is the same `presence_mode` the tray segments
               drive, so the onboarding and the panel cannot disagree.
+    mic       the microphone consent. `allow` records consent; `deny` skips it
+              (a refusal is not the same as never being asked, but neither is
+              a skip a stored consent — the summary says which).
+    verify    the voice verification. OPTIONAL: the verification surface is
+              not built yet (see R18), so this step can only be skipped —
+              answering True attempts the verification, which honestly fails
+              until the surface exists, and the step stays open. The summary
+              never calls a step verified that was not.
     done      the summary. It reads the record and states what was chosen.
 
 WHAT THIS DOES NOT DO
     It does not touch a store and it does not know the config file exists.
     `actions/onboarding.py` is the adapter that maps a recorded decision to
-    `pages_people.record_consent` and `presence_mode.set_mode`, and persists
-    where the flow has reached. A pure model that already knew those would not
-    be testable without them, and would drift from them on the next change.
+    `pages_people.record_consent` and `presence_mode.set_mode`, and attempts
+    the voice verification. A pure model that already knew those would not be
+    testable without them, and would drift from them on the next change.
 """
 from __future__ import annotations
 
-WELCOME, MIC, PRESENCE, DONE = "welcome", "mic", "presence", "done"
+PRESENCE, MIC, VERIFY, DONE = "presence", "mic", "verify", "done"
 
 # The ladder, in order. Frozen: the flow is the product's, not a setting.
-STEPS: tuple[str, ...] = (WELCOME, MIC, PRESENCE, DONE)
+STEPS: tuple[str, ...] = (PRESENCE, MIC, VERIFY, DONE)
 
 # A decision per step kind, so `answer()` can validate without knowing which
 # step it is being handed beyond its position.
-#   welcome / done : no real decision; any value completes them.
-#   mic            : a bool — True allows, False skips.
-#   presence       : a mode name string.
+#   presence / done : presence wants a mode name; done is navigation.
+#   mic / verify     : a bool — True allows/attempts, False skips.
 _STEP_DECISION = {
-    WELCOME: "any",
-    MIC: "bool",
     PRESENCE: "str",
+    MIC: "bool",
+    VERIFY: "bool",
     DONE: "any",
 }
 
@@ -79,7 +83,7 @@ class Onboarding:
 
     @classmethod
     def start(cls) -> "Onboarding":
-        """A fresh flow at the welcome step, nothing decided."""
+        """A fresh flow at the presence step, nothing decided."""
         return cls()
 
     @classmethod
@@ -144,10 +148,10 @@ class Onboarding:
     def answer(self, decision) -> "Onboarding":
         """Record one step's decision and move to the next open step.
 
-        A decision for the step currently shown. `welcome` and `done` accept
-        anything (they are navigation); `mic` wants a bool; `presence` wants a
-        mode name. A wrong kind raises `OnboardingError` rather than recording
-        a decision that means nothing — a flow that silently accepts a mode
+        A decision for the step currently shown. `done` accepts anything (it
+        is navigation); `presence` wants a mode name; `mic` and `verify` want
+        a bool. A wrong kind raises `OnboardingError` rather than recording a
+        decision that means nothing — a flow that silently accepts a mode
         string as a consent answer is how the two get out of step.
         """
         step = self.current
@@ -157,11 +161,11 @@ class Onboarding:
         if kind == "str" and not isinstance(decision, str):
             raise OnboardingError(f"{step} needs a mode name, got {type(decision).__name__}")
 
-        if step == MIC:
+        if step in (MIC, VERIFY):
             if decision:
-                done, skipped = frozenset(self._done | {MIC}), self._skipped
+                done, skipped = frozenset(self._done | {step}), self._skipped
             else:
-                done, skipped = self._done, frozenset(self._skipped | {MIC})
+                done, skipped = self._done, frozenset(self._skipped | {step})
         elif step == PRESENCE:
             done = frozenset(self._done | {PRESENCE})
             skipped = self._skipped
@@ -179,9 +183,9 @@ class Onboarding:
     def summary_lines(self) -> list[str]:
         """The sentences the done step shows. Honest about what was chosen.
 
-        A skipped step is named as skipped, never as decided; a present mode
-        that was never picked is named as "not chosen", because the summary's
-        whole job is to be a readout of the record rather than a nicer story.
+        A skipped step is named as skipped, never as decided; a mode that was
+        never picked is named as "not chosen", because the summary's whole job
+        is to be a readout of the record rather than a nicer story.
         """
         lines: list[str] = []
         mic = "consented" if self.is_done(MIC) else \
@@ -191,6 +195,9 @@ class Onboarding:
             lines.append(f"Presence mode: {self._presence}.")
         else:
             lines.append("Presence mode: not chosen (the tray default stands).")
+        verify = "done" if self.is_done(VERIFY) else \
+                 "skipped" if self.is_skipped(VERIFY) else "not asked"
+        lines.append(f"Voice verification: {verify}.")
         lines.append(f"{self.decided_count()} of {self.total} steps done.")
         return lines
 
@@ -199,5 +206,5 @@ class OnboardingError(ValueError):
     """A decision that does not match the step that was asked."""
 
 
-__all__ = ["STEPS", "WELCOME", "MIC", "PRESENCE", "DONE",
+__all__ = ["STEPS", "PRESENCE", "MIC", "VERIFY", "DONE",
            "Onboarding", "OnboardingError"]

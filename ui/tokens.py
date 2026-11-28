@@ -110,6 +110,14 @@ SEG_H = 38                          # segmented control
 SLIDER_TRACK_H = 3
 SLIDER_KNOB_R = 7
 
+# Board 7's onboarding progress track (R4). The four segments sit at y=74,
+# 4 px tall; their width is not stored here because it is DERIVED: the content
+# width minus the three S2 gaps between the four segments. A page computes it
+# from `CONTENT_W` and `S2` rather than retyping 97 — the same rule that keeps
+# every full-width element at CONTENT_W.
+PROGRESS_Y = 74                     # MEASURED: b07's four segments sit at y=74
+PROGRESS_H = 4                      # MEASURED: the segments are 4 px tall
+
 # Card heights, DERIVED rather than listed. The artboard drew ten different card
 # heights (60 62 64 66 104 116 130 150 158 176) for one shape with different
 # content; these two sums are what those ten collapse to.

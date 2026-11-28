@@ -2,15 +2,20 @@
 
 THE POLICY IS PURE, THE TRANSPORT IS NOT. `core/onboarding.Onboarding` decides
 where the flow is and what the summary says; it knows nothing about
-`microphone_consent` or `presence_mode`. This module is the one place that
-turns a recorded decision into a real write:
+`microphone_consent`, `presence_mode`, or the voice gate. This module is the one
+place that turns a recorded decision into a real write or a real attempt:
 
-    welcome / done    no store to touch — navigation only.
+    presence  <mode>   `presence_mode.set_mode(<mode>)`
     mic   True         `pages_people.record_consent(True)`
     mic   False        `pages_people.record_consent(False)`  (a skip is recorded
                        as a refused consent, not as "never asked" — the config
                        has one field and the summary reads it back)
-    presence  <mode>   `presence_mode.set_mode(<mode>)`
+    verify True        attempt the voice verification (R18's surface). It is
+                       not built yet, so the attempt honestly fails and the step
+                       stays open — the flow never records a verification that
+                       did not happen.
+    verify False       skip the optional step; no store is touched.
+    done               no store to touch — navigation only.
 
 WHY THE CONSENT WRITE IS HERE AND NOT IN THE POLICY
     `record_consent` writes through `memory.config_manager.set_config_values`,
@@ -26,33 +31,37 @@ WHY A FAILED WRITE IS REPORTED, NOT IGNORED
 """
 from __future__ import annotations
 
-from core.onboarding import DONE, MIC, PRESENCE, WELCOME, Onboarding
+from core.onboarding import DONE, MIC, PRESENCE, VERIFY, Onboarding
 
 
 def answer_step(flow: Onboarding, decision, log=None) -> tuple[Onboarding, bool]:
     """Record one step's decision through the policy, then apply the store write.
 
     Returns the new `Onboarding` and whether every write for this step
-    succeeded. For the navigation steps (`welcome`, `done`) there is no store
-    to write, so the write-ok flag is True and the flow advances. For `mic`
-    and `presence` a failed write returns the ORIGINAL flow unchanged with
-    ok=False — the step did not land, so the caller keeps it open. Advancing
-    the screen while the config disagrees is the lie this build removes.
+    succeeded. For the navigation step (`done`) there is no store to write, so
+    the write-ok flag is True and the flow advances. For `presence`, `mic` and
+    `verify` a failed write returns the ORIGINAL flow unchanged with ok=False —
+    the step did not land, so the caller keeps it open. Advancing the screen
+    while the config disagrees is the lie this build removes.
     """
     step = flow.current
     # The policy validates the decision kind and computes the next flow first;
     # a bad decision raises before any store is touched.
     new_flow = flow.answer(decision)
 
-    if step in (WELCOME, DONE):
+    if step == DONE:
         return new_flow, True
+
+    if step == PRESENCE:
+        ok = _set_presence(str(decision))
+        return (new_flow if ok else flow), ok
 
     if step == MIC:
         ok = _record_consent(bool(decision))
         return (new_flow if ok else flow), ok
 
-    if step == PRESENCE:
-        ok = _set_presence(str(decision))
+    if step == VERIFY:
+        ok = _attempt_verify(bool(decision))
         return (new_flow if ok else flow), ok
 
     # Unreachable: the policy only exposes the four steps.
@@ -71,6 +80,26 @@ def _set_presence(mode: str) -> bool:
     from core import presence_mode
 
     return bool(presence_mode.set_mode(str(mode)))
+
+
+def _attempt_verify(verify_now: bool) -> bool:
+    """Attempt the voice verification. Returns whether it completed.
+
+    THE VERIFICATION SURFACE (R18) IS NOT BUILT YET. Answering True asks for a
+    verification that cannot run, so this honestly returns False: the step stays
+    open, the UI says the surface is not available, and the flow never records
+    a verification that did not happen. Answering False skips the optional step
+    and needs no store write, so it is always accepted.
+    """
+    if not verify_now:
+        return True
+    try:
+        from core import voice_auth
+    except Exception:                              # noqa: BLE001
+        return False
+    # The gate exists but has no enrolment surface to drive it from here;
+    # until R18 lands, a "verify now" cannot complete.
+    return bool(getattr(voice_auth, "status", lambda: "off")() == "verified")
 
 
 def run_onboarding(flow: Onboarding, decisions, log=None) -> Onboarding:

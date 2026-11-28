@@ -833,13 +833,13 @@ def test_board_7_draws_the_four_step_onboarding_ladder(panel_module):
     step = panel._labels["subtitle"].text()
     assert "4" in step, f"the page does not claim the four-step flow: {step!r}"
 
-    # THE FOUR SEGMENTS ARE DRAWN, and the flow walks welcome → mic → presence
-    # → done. The step indicator fills as the ladder advances.
+    # THE FOUR SEGMENTS ARE DRAWN, and the flow walks presence → mic → verify
+    # → done (R4's order). The step indicator fills as the ladder advances.
     for index in range(4):
         assert f"cn_step:{index}" in panel._labels
     flow = Onboarding.start()
     assert flow.total == 4
-    assert list(STEPS) == ["welcome", "mic", "presence", "done"]
+    assert list(STEPS) == ["presence", "mic", "verify", "done"]
 
     # AND THE STEP LINE IS FORMATTED FROM THE FLOW'S PROGRESS, not a literal:
     # it reports the current step against the ladder's total.
@@ -855,19 +855,19 @@ def test_board_7_draws_the_four_step_onboarding_ladder(panel_module):
 
 
 def test_board_7_onboarding_walk_records_each_step(panel_module):
-    """The four-step flow records mic consent and the presence mode, and its
+    """The four-step flow records the presence mode and mic consent, and its
     summary is an honest readout of the record."""
     from core.onboarding import Onboarding
 
     flow = Onboarding.start()
-    # welcome: navigation, advances.
-    flow = flow.answer("next")
-    assert flow.current == "mic"
-    # mic: consent, advances to presence.
-    flow = flow.answer(True)
-    assert flow.current == "presence"
-    # presence: a mode, advances to done.
+    # presence: a mode, advances to mic.
     flow = flow.answer("focus")
+    assert flow.current == "mic"
+    # mic: consent, advances to verify.
+    flow = flow.answer(True)
+    assert flow.current == "verify"
+    # verify: optional, skipped, advances to done.
+    flow = flow.answer(False)
     assert flow.current == "done"
     assert flow.presence_mode == "focus"
     # the summary names what was chosen, honestly.

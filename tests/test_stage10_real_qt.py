@@ -66,14 +66,16 @@ release.set(); wait(); assert 'not saved' in p.status.text() and panel.theme == 
 # Tray header rolls back optimistic changes when persistence explicitly fails.
 assert panel.press_theme() == 'light' and panel.theme == 'light'
 config_manager.set_config_values = original
-# The old onboarding path no longer writes an unenforced mic-consent flag.
+# The onboarding ladder (R4) leads with the presence choice, then the mic.
+# The mic step is informational: it never writes the unenforced consent flag.
 assert panel.set_page('consent'); panel._onboarding = None
+panel._onboarding_picked = 'active'
 assert pages_actions.onboard_next(shell); app.processEvents()
 assert panel._onboarding.current == 'mic'
 assert not panel._buttons['cn_toggle'].isVisible()
 assert 'unknown' in panel._labels['cn_when'].text().lower()
 assert pages_actions.onboard_next(shell)
-assert panel._onboarding.current == 'presence'
+assert panel._onboarding.current == 'verify'
 assert 'microphone_consent' not in config_manager.load_api_keys()
 panel.close(); d.close(); home.close()
 '''
