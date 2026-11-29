@@ -109,7 +109,15 @@ class SettingsPage(QWidget):
         card, content = self.panel(tr('Penyandingan ponsel', 'Phone pairing'),
             tr('Belum tersedia di halaman ini. Kode dan status perangkat tidak ditampilkan karena belum terhubung ke layanan penyandingan yang terverifikasi.',
                'Unavailable on this page. Codes and device status are not shown because no verified pairing service is connected.'))
-        disabled = self.button(tr('Belum tersedia', 'Unavailable'), lambda: None); disabled.setEnabled(False); content.addWidget(disabled, 0, Qt.AlignmentFlag.AlignLeft)
+        # R17: the dead "Belum tersedia" button is replaced by an absent_slot
+        # card — one honest sentence, no control that suggests an action that
+        # has no backend (§4: pairing and handoff have no surface).
+        from ui.components import absent_slot
+        from ui.tray_pages import PALETTES
+        from ui.tray_theme import resolve_theme
+        from memory.config_manager import get_ui_theme
+        content.addWidget(absent_slot(page, text=tr('Belum tersedia', 'Unavailable'),
+                                      palette=PALETTES[resolve_theme(get_ui_theme())]))
         box.addWidget(card)
         self.integration_status = heading('', 'workspaceStatus'); self.integration_status.setWordWrap(True); box.addWidget(self.integration_status)
         box.addStretch(); self._render_plugins(); return page

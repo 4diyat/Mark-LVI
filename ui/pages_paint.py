@@ -330,16 +330,12 @@ def paint_help(panel, snap) -> None:
     labels["hp_dictate"].setText(_t("ui.page.help.voice_note"))
     labels["hp_read"].setText(_t("ui.page.help.read_unavailable"))
     labels["hp_form_note"].setText(_t("ui.page.help.form_unavailable"))
-    labels["hp_preview"].setText(_t("ui.page.help.preview_unavailable"))
-    for index in range(3):
-        text = _t(f"ui.page.help.form_field{index + 1}")
-        labels[f"hp_form_label:{index}"].setText(text)
-        panel._inputs[f"hp_form_input:{index}"].setAccessibleName(text)
-        panel._inputs[f"hp_form_input:{index}"].setEnabled(False)
+    # R17: the absent_slot cards state the gap in one honest sentence. They are
+    # not controls — there is no button or field to disable, because there is
+    # no backend behind them.
+    labels["hp_read_slot"].setText(_t("ui.page.help.not_available"))
+    labels["hp_form_slot"].setText(_t("ui.page.help.not_available"))
     panel._buttons["hp_dictate_tools"].setText(_t("ui.page.help.open_tools"))
-    for key in ("hp_read", "hp_form_apply"):
-        panel._buttons[key].setText(_t("ui.page.help.not_available"))
-        panel._buttons[key].setEnabled(False)
 
 
 # ── boards 14, 15, 16, 18, 21, 22 ────────────────────────────────────────────
@@ -483,43 +479,58 @@ def paint_plugins(panel, snap) -> None:
     paint(panel, snap)
 
 
-def paint_light(panel, snap) -> None:
-    """Board 18: board 6's content in whatever palette is on screen."""
-    from ui.tray_panel_model import PERMISSIONS
+def paint_health(panel, snap) -> None:
+    """Board 5.2: paint the Health / Status cards from a fresh snapshot (R18).
+
+    The report is read here, not carried on the panel snapshot: a health read
+    touches audio devices, the system monitor and the provider config, which is
+    too heavy for the snapshot taken on every keystroke. The painter reads it
+    once per repaint and never lets a single unreadable device crash the page
+    — `actions.health.snapshot` already turns every reader failure into a
+    warning, which is the honest answer for a card that cannot be read.
+    """
+    from actions import health as health_actions
+    from core.health import OK, WARN, DOWN
 
     labels = _labels(panel)
-    labels["l18_perm_header"].setText(_t("ui.panel.section.access"))
-    # THE CARDS, DOT AND LOG BOX ARE COLOURED FROM THE LIVE PALETTE: `b18()`
-    # is board 6 in light tokens, reading the on-screen palette, never its own.
-    pal = PALETTES[getattr(panel, "_theme", "dark")]
-    for index in range(4):
-        labels[f"l18_card:{index}"].setStyleSheet(
-            f"background:{pal['card']};border-radius:12px;")
-    labels["l18_log_box"].setStyleSheet(f"background:{pal['card']};border-radius:12px;")
-    for index in range(3):
-        labels[f"l18_state:{index}"].setStyleSheet(
-            f"background:{pal['card']};border:1px solid {pal['line']};"
-            f"border-radius:11px;")
-    panel._buttons["l18_clear"].setText(_t("ui.panel.history.clear"))
-    panel._buttons["l18_export"].setText(_t("ui.panel.history.export"))
-    for index, (key, name_key, sub_key) in enumerate(PERMISSIONS):
-        state = getattr(snap, "permissions", {}).get(key, {})
-        labels[f"l18_name:{index}"].setText(_t(name_key))
-        labels[f"l18_sub_name:{index}"].setText(_t(sub_key))
-        labels[f"l18_state:{index}"].setText("ON" if state.get("on") else "OFF")
-    labels["l18_log_header"].setText(_t("ui.panel.section.activity"))
-    from ui.tray_paint import _activity_lines
+    pal = PALETTES[panel._theme]
+    # The three verdicts, as colours. A card states its status by colour and
+    # by its own sentence; the dot alone would be a control without words.
+    status_colour = {OK: pal["accent"], WARN: pal["amber"], DOWN: "#f44a42"}
+    try:
+        report = health_actions.snapshot()
+    except Exception:                                # noqa: BLE001
+        # A health page that could not even be assembled says so, rather than
+        # drawing five green cards that would be the one claim this page
+        # exists to stop making.
+        report = None
+    labels["hl_head"].setText(_t("ui.page.health.name"))
+    if report is None:
+        labels["hl_sub"].setText(_t("ui.page.health.unreadable"))
+    else:
+        labels["hl_sub"].setText(report.summary())
+    cards = (("provider", getattr(report, "provider", None)),
+             ("microphone", getattr(report, "microphone", None)),
+             ("speaker", getattr(report, "speaker", None)),
+             ("camera", getattr(report, "camera", None)),
+             ("system", getattr(report, "system", None)))
+    for key, component in cards:
+        labels[f"hl_{key}_name"].setText(_t(f"ui.page.health.{key}"))
+        dot = labels[f"hl_{key}_status"]
+        if component is None:
+            labels[f"hl_{key}_detail"].setText(_t("ui.page.health.unreadable"))
+            dot.setStyleSheet("background:transparent;border-radius:7px;")
+            continue
+        labels[f"hl_{key}_detail"].setText(component.detail)
+        colour = status_colour.get(component.status, pal["line"])
+        dot.setStyleSheet(f"background:{colour};border-radius:7px;")
+    diag = panel._buttons.get("hl_diag")
+    if diag is not None:
+        diag.setText(_t("ui.page.health.diagnostics"))
+    # The Diagnostics result is stored on the panel by the action; show it
+    # here so the page states the outcome, not only the toast does.
+    labels["hl_diag_result"].setText(getattr(panel, "_health_diag_result", ""))
 
-    lines = _activity_lines()
-    for index in range(3):
-        when, what = lines[index] if index < len(lines) else ("", "")
-        labels[f"l18_log:{index}"].setText(f"{when}  {what}".strip())
-    # WHICH PALETTE IS ON SCREEN IS A FACT WORTH STATING: board 18 is the
-    # light page, but under the dark theme it is the same content in dark.
-    palette_name = "light" if getattr(panel, "_theme", "dark") == "light" else "dark"
-    labels["l18_note"].setText(
-        _t("ui.page.light.drawn_light") if palette_name == "light"
-        else _t("ui.page.light.drawn_dark"))
 
 def paint_brand(panel, snap) -> None:
     from ui import pages_admin

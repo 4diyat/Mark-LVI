@@ -315,6 +315,8 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                 # Board 13's review-and-apply button: builds a plan, reviews it,
                 # and drives the approved fields into the browser session.
                 "form_fill_apply",
+                # R18: the Health page's Diagnostics button runs the diagnostic.
+                "health_diagnostics",
                 # Board 16's phone pairing: mint a code, pair a device,
                 # disconnect the most recent one.
                 "phone_make_code", "phone_pair", "phone_unpair",
@@ -335,7 +337,7 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            "mem_add", "mem_clear", "mem_open", "m1_back",
                            "m1_forget", "m1_export", "rt_pause", "tl_clear", "tl_copy",
                            "tl_snap_thumb",
-                           "l18_clear", "l18_export", "cn_toggle", "hp_read", "hp_dictate_tools",
+                           "cn_toggle", "hp_dictate_tools",
                            "tl_safe", "cn_allow", "cn_deny", "ac_lang",
                            "ac_motion", "ac_scale", "pl_toggle", "pl_prev", "pl_next", "in_pick",
                            # board 15's gesture "ubah" cells, by prefix
@@ -350,12 +352,12 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            "ac_contrast",
                            # board 11's routine controls, by prefix
                            "rt_toggle", "rt_delete", "rt_builder_create", "rt_prev", "rt_next",
-                           # board 13's form-fill apply button, by prefix
-                           "hp_form_apply",
                            # board 16's phone pairing controls, by prefix
                            "pl_phone_make", "pl_phone_pair", "pl_phone_unpair",
                            # board 22's install button, by prefix
                            "in_install",
+                           # board 5.2's Health diagnostics button, by prefix
+                           "hl_diag",
                            # Board 5's navigation segments. They navigate the
                            # panel itself (`set_page`), not an action handler,
                            # so they have no entry in `actions` — but they are

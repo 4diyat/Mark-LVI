@@ -497,6 +497,24 @@ def form_fill_apply(shell: "AmbientShell") -> bool:
     return False
 
 
+def health_diagnostics(shell: "AmbientShell") -> bool:
+    """Run the diagnostic tool and state the result on the Health page (R18).
+
+    The result is stored on the panel so the Health painter can show it on the
+    page (not only in the toast), and the same line is spoken so the owner hears
+    it. The diagnostic reads the live system state; a failure is reported as the
+    failure, never as a passing reading.
+    """
+    from actions import health as health_actions
+
+    result = health_actions.diagnostics()
+    panel = getattr(shell, "_panel", None)
+    if panel is not None:
+        panel._health_diag_result = result
+    _say(shell, result)
+    return True
+
+
 def _phone_unavailable(shell) -> bool:
     # A local policy object is not a network pairing or a connected device.
     _say(shell, _t("ui.page.plugins.phone_panel_unavailable"))

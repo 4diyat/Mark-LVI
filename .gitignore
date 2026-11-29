@@ -86,3 +86,6 @@ coverage.xml
 
 # A hang report written next to the log; it is evidence, not source.
 hang.txt
+
+# local test venv (not committed)
+.testvenv/
