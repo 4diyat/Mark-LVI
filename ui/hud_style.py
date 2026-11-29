@@ -33,9 +33,26 @@ QPushButton#closeToast { background:transparent; border:0; }
 QPushButton#micSmall { background:transparent; border:0; }
 QPushButton#sparkle { background:#192638; border:1px solid #3b5067; border-radius:10px; }
 QPushButton#sparkle:disabled { background:#121c28; }
-QPushButton#send { color:white; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #339cff,stop:1 #0866e7); border:1px solid #8bd2ff; border-radius:12px; padding:8px 20px; font-size:16px; font-weight:700; }
+QPushButton#send { color:white; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #339cff,stop:1 #0866e7); border:1px solid #8bd2ff; border-radius:29px; font-size:15px; font-weight:700; }
 QPushButton#send:disabled { background:#293d55; color:#9eafc0; border-color:#3f5366; }
-QFrame#composer, QFrame#resultCard, QFrame#metric, QFrame#retryPanel { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #131f2d,stop:1 #0c1520); border:1px solid #3c5065; border-radius:12px; }
+QPushButton#sendRound { color:white; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #339cff,stop:1 #0866e7); border:1px solid #8bd2ff; border-radius:21px; }
+QPushButton#sendRound:disabled { background:#293d55; color:#9eafc0; border-color:#3f5366; }
+QFrame#composer, QFrame#panelCommand, QFrame#resultCard, QFrame#metric, QFrame#retryPanel { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #131f2d,stop:1 #0c1520); border:1px solid #3c5065; border-radius:12px; }
+QFrame#askBar { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #14212f,stop:1 #0b141f); border:1px solid #3c5065; border-radius:32px; }
+QFrame#topBar { background:transparent; border:0; border-bottom:1px solid #1b2a3c; }
+QLabel#tagline { color:#9fb4cf; font-size:12px; letter-spacing:2px; }
+QLabel#taglineSub { color:#b6c6d9; font-size:15px; }
+QLabel#brace { color:#5cb2ff; font-size:26px; font-weight:700; }
+QLabel#headline { color:#eef5ff; font-size:30px; font-weight:700; }
+QFrame#headlineRule { background:#2f7fe0; border-radius:1px; }
+QLabel#brandMini { color:#e8f2ff; font-size:16px; font-weight:700; letter-spacing:2px; }
+QFrame#statusChip { background:#0d1826; border:1px solid #33506e; border-radius:14px; }
+QLabel#chipText { color:#dbe9f7; font-size:13px; font-weight:600; }
+QPushButton#pill { background:#0c1521; color:#c2cfdf; border:1px solid #3a4c60; border-radius:19px; padding:6px 4px; font-size:13px; }
+QPushButton#pill:checked { color:#eaf6ff; border:1px solid #58b9ff; background:#123252; }
+QPushButton#pill:disabled { color:#7e8d9e; }
+QFrame#permCard { background:#0b1420; border:1px solid #2c3d52; border-radius:12px; }
+QLabel#permText { color:#d5e1ee; font-size:14px; }
 QFrame#micDivider { background:#35485b; }
 QLineEdit { color:#f6faff; background:transparent; border:0; font-size:15px; padding:8px; }
 QLineEdit:disabled { color:#8796aa; }
