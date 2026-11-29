@@ -1147,6 +1147,15 @@
   "ui.page.help.form_unavailable": "Automatic form filling is not available in this panel.",
   "ui.page.help.preview_unavailable": "Preview and application are not available.",
   "ui.page.help.not_available": "Not available",
+  "ui.page.health.name": "Health",
+  "ui.page.health.title": "Health & status",
+  "ui.page.health.provider": "Provider",
+  "ui.page.health.microphone": "Microphone",
+  "ui.page.health.speaker": "Speaker",
+  "ui.page.health.camera": "Camera",
+  "ui.page.health.system": "System",
+  "ui.page.health.diagnostics": "Diagnostics",
+  "ui.page.health.unreadable": "Condition could not be read.",
   "ui.page.help.open_tools": "Open Tools",
   "ui.panel.history.page": "Page {page} / {total} · {count} undo entries",
   "ui.panel.history.empty": "No actions to undo",
@@ -1256,5 +1265,6 @@
   "ui.workspace.clear_done": "{forgotten} of {total} memories deleted.",
   "ui.page.routines.invalid_schedule": "Schedule could not be read; e.g. every day at 07.",
   "ui.page.routines.schedule_hint": "e.g. every day at 07",
-  "ui.page.tools.find_limits": "Matches file NAMES (not natural language) under Documents, Downloads, and Desktop; words of 3+ characters; up to 3 results; contents are not searched."
+  "ui.page.tools.find_limits": "Matches file NAMES (not natural language) under Documents, Downloads, and Desktop; words of 3+ characters; up to 3 results; contents are not searched.",
+  "ui.page.health.subtitle": "Application condition"
 }

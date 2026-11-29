@@ -315,6 +315,8 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                 # Board 13's review-and-apply button: builds a plan, reviews it,
                 # and drives the approved fields into the browser session.
                 "form_fill_apply",
+                # R18: the Health page's Diagnostics button runs the diagnostic.
+                "health_diagnostics",
                 # Board 16's phone pairing: mint a code, pair a device,
                 # disconnect the most recent one.
                 "phone_make_code", "phone_pair", "phone_unpair",
@@ -354,6 +356,8 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            "pl_phone_make", "pl_phone_pair", "pl_phone_unpair",
                            # board 22's install button, by prefix
                            "in_install",
+                           # board 5.2's Health diagnostics button, by prefix
+                           "hl_diag",
                            # Board 5's navigation segments. They navigate the
                            # panel itself (`set_page`), not an action handler,
                            # so they have no entry in `actions` — but they are

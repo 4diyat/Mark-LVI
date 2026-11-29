@@ -42,6 +42,7 @@ PAGES = (
     ("security",    "ui.page.security.name",    "ui.page.security.title",    14, GROUP_ATUR),
     ("access",      "ui.page.access.name",      "ui.page.access.title",      15, GROUP_ATUR),
     ("plugins",     "ui.page.plugins.name",     "ui.page.plugins.title",    16, GROUP_ATUR),
+    ("health",      "ui.page.health.name",      "ui.page.health.title",      5, GROUP_ATUR),
     ("gestures",    "ui.page.gestures.name",    "ui.page.gestures.title",    19, GROUP_KENALI),
     ("brand",       "ui.page.brand.name",       "ui.page.brand.title",       21, GROUP_ATUR),
     ("installer",   "ui.page.installer.name",   "ui.page.installer.title",   22, GROUP_ATUR),

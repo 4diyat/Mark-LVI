@@ -504,8 +504,7 @@ def actions_for(shell: "AmbientShell") -> dict:
         "tools_safe": lambda: pages_actions.tools_mark_safe(shell),
         "plugins_list": lambda: (shell.get_plugins() if callable(
             getattr(shell, "get_plugins", None)) else None),
-        "plugin_toggle": lambda name, on, permissions: pages_actions.plugin_toggle(
-            shell, name, on, permissions),
+        "plugin_toggle": lambda name, on, permissions: pages_actions.plugin_toggle(shell, name, on, permissions),
         "consent": lambda allowed: pages_actions.consent_answer(shell, allowed),
         # Board 7's four-step onboarding ladder: advance, back, and the
         # presence-mode toggle the presence step reuses the consent switch for.
@@ -522,6 +521,7 @@ def actions_for(shell: "AmbientShell") -> dict:
         "voice_auth_enroll": lambda: pages_actions.voice_auth_enroll(shell),
         "voice_auth_delete": lambda: pages_actions.voice_auth_delete(shell),
         "form_fill_apply": lambda: pages_actions.form_fill_apply(shell),
+        "health_diagnostics": lambda: pages_actions.health_diagnostics(shell),
         # Board 16's unavailable phone controls refuse direct calls as well.
         "phone_make_code": lambda: pages_actions.phone_make_code(shell),
         "phone_pair": lambda: pages_actions.phone_pair(shell),

@@ -36,6 +36,7 @@ def _builders() -> tuple:
         ("security", pages_admin.build_security),
         ("access", pages_access.build_access),
         ("plugins", pages_admin.build_plugins),
+        ("health", pages_admin.build_health),
         ("gestures", pages_people.build_gestures),
         ("brand", pages_admin.build_brand),
         ("installer", pages_admin.build_installer),
@@ -49,7 +50,7 @@ def page_keys() -> tuple:
     # "more" FIRST, because it is the list that reaches the others: a page
     # whose only route in is the list cannot be the last thing built.
     return ("more", "memory", "memory_one", "routines", "tools", "security",
-            "access", "plugins", "gestures", "brand", "installer",
+            "access", "plugins", "health", "gestures", "brand", "installer",
             "consent", "help")
 
 

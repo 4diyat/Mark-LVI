@@ -479,6 +479,59 @@ def paint_plugins(panel, snap) -> None:
     paint(panel, snap)
 
 
+def paint_health(panel, snap) -> None:
+    """Board 5.2: paint the Health / Status cards from a fresh snapshot (R18).
+
+    The report is read here, not carried on the panel snapshot: a health read
+    touches audio devices, the system monitor and the provider config, which is
+    too heavy for the snapshot taken on every keystroke. The painter reads it
+    once per repaint and never lets a single unreadable device crash the page
+    — `actions.health.snapshot` already turns every reader failure into a
+    warning, which is the honest answer for a card that cannot be read.
+    """
+    from actions import health as health_actions
+    from core.health import OK, WARN, DOWN
+
+    labels = _labels(panel)
+    pal = PALETTES[panel._theme]
+    # The three verdicts, as colours. A card states its status by colour and
+    # by its own sentence; the dot alone would be a control without words.
+    status_colour = {OK: pal["accent"], WARN: pal["amber"], DOWN: "#f44a42"}
+    try:
+        report = health_actions.snapshot()
+    except Exception:                                # noqa: BLE001
+        # A health page that could not even be assembled says so, rather than
+        # drawing five green cards that would be the one claim this page
+        # exists to stop making.
+        report = None
+    labels["hl_head"].setText(_t("ui.page.health.name"))
+    if report is None:
+        labels["hl_sub"].setText(_t("ui.page.health.unreadable"))
+    else:
+        labels["hl_sub"].setText(report.summary())
+    cards = (("provider", getattr(report, "provider", None)),
+             ("microphone", getattr(report, "microphone", None)),
+             ("speaker", getattr(report, "speaker", None)),
+             ("camera", getattr(report, "camera", None)),
+             ("system", getattr(report, "system", None)))
+    for key, component in cards:
+        labels[f"hl_{key}_name"].setText(_t(f"ui.page.health.{key}"))
+        dot = labels[f"hl_{key}_status"]
+        if component is None:
+            labels[f"hl_{key}_detail"].setText(_t("ui.page.health.unreadable"))
+            dot.setStyleSheet("background:transparent;border-radius:7px;")
+            continue
+        labels[f"hl_{key}_detail"].setText(component.detail)
+        colour = status_colour.get(component.status, pal["line"])
+        dot.setStyleSheet(f"background:{colour};border-radius:7px;")
+    diag = panel._buttons.get("hl_diag")
+    if diag is not None:
+        diag.setText(_t("ui.page.health.diagnostics"))
+    # The Diagnostics result is stored on the panel by the action; show it
+    # here so the page states the outcome, not only the toast does.
+    labels["hl_diag_result"].setText(getattr(panel, "_health_diag_result", ""))
+
+
 def paint_brand(panel, snap) -> None:
     from ui import pages_admin
 

@@ -404,6 +404,40 @@ def build_plugins(panel, page) -> None:
     build(panel, page)
 
 
+def build_health(panel, page) -> None:
+    """Board 5.2: the Health / Status page (R18).
+
+    Five cards read the application's own condition — the active provider
+    (quota, latency), the audio devices (microphone, speaker), the camera,
+    and the machine (CPU/memory) — and a Diagnostics button runs the existing
+    diagnostic tool and states the result in one line. The verdicts come from
+    `core.health` (pure policy) fed by `actions.health` (the real readers);
+    this builder only lays out the cards. A card that cannot be read is
+    reported as a warning, never as healthy: this page exists to stop the
+    assistant claiming a condition it does not have.
+    """
+    from PyQt6.QtWidgets import QLabel, QPushButton
+
+    page.hide()
+    panel._pages["health"] = page
+    g = GEOMETRY
+    panel._labels["hl_head"] = at(page, QLabel, g["hl_head"], "")
+    panel._labels["hl_sub"] = at(page, QLabel, g["hl_sub"], "")
+    for index, key in enumerate(("provider", "microphone", "speaker",
+                                 "camera", "system")):
+        y = g["hl_rows_y"] + index * g["hl_pitch"]
+        panel._labels[f"hl_{key}_card"] = _at(page, QLabel, 24, y, 412,
+                                              g["hl_card_h"], "")
+        panel._labels[f"hl_{key}_name"] = _at(page, QLabel, 44, y + 10, 200, 18, "")
+        panel._labels[f"hl_{key}_detail"] = _at(page, QLabel, 44, y + 32, 340, 18, "")
+        panel._labels[f"hl_{key}_status"] = _at(page, QLabel, 386, y + 23, 14, 14, "")
+    panel._buttons["hl_diag"] = QPushButton("", page)
+    panel._buttons["hl_diag"].setGeometry(*g["hl_diag"])
+    panel._buttons["hl_diag"].clicked.connect(lambda: panel._call("health_diagnostics"))
+    panel._labels["hl_diag_result"] = _at(page, QLabel, *g["hl_diag_result"], "")
+    panel._labels["hl_diag_result"].setWordWrap(True)
+
+
 def build_brand(panel, page) -> None:
     """Board 21: swatches and the four tray states, read from the program."""
     from PyQt6.QtWidgets import QLabel
@@ -473,7 +507,7 @@ def build_installer(panel, page) -> None:
 __all__ = ["INSTALL_MODES", "LEVEL_KEYS", "MOTION_KEY", "TEXT_SCALES",
            "TEXT_SCALE_KEY",
            "active_language", "apply_mode", "build_brand",
-           "build_installer", "build_plugins", "build_security",
+           "build_health", "build_installer", "build_plugins", "build_security",
            "languages", "level_counts", "levels", "modes", "orb_states",
            "palette_swatches", "plugin_rows", "reduced_motion", "set_language",
            "set_plugin", "set_reduced_motion", "set_text_scale", "text_scale"]

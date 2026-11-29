@@ -120,6 +120,7 @@ SUBTITLE_KEYS = {
     "tools": "ui.page.tools.subtitle",
     "access": "ui.page.access.subtitle",          # "Bahasa & gestur"
     "security": "ui.page.security.subtitle",      # "Tiga tingkat risiko"
+    "health": "ui.page.health.subtitle",          # "Kondisi aplikasi"
     "help": "ui.page.help.subtitle",
     "consent": "ui.page.consent.subtitle",
     "memory_one": "ui.page.memory_one.subtitle",

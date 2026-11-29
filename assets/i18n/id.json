@@ -1147,6 +1147,15 @@
   "ui.page.help.form_unavailable": "Pengisian form otomatis belum tersedia di panel ini.",
   "ui.page.help.preview_unavailable": "Pratinjau dan penerapan belum tersedia.",
   "ui.page.help.not_available": "Belum tersedia",
+  "ui.page.health.name": "Kesehatan",
+  "ui.page.health.title": "Kesehatan & status",
+  "ui.page.health.provider": "Provider",
+  "ui.page.health.microphone": "Mikrofon",
+  "ui.page.health.speaker": "Speaker",
+  "ui.page.health.camera": "Kamera",
+  "ui.page.health.system": "Sistem",
+  "ui.page.health.diagnostics": "Diagnostics",
+  "ui.page.health.unreadable": "Kondisi tidak bisa dibaca.",
   "ui.page.help.open_tools": "Buka Alat",
   "ui.panel.history.page": "Hal. {page} / {total} · {count} entri urungkan",
   "ui.panel.history.empty": "Tidak ada tindakan untuk diurungkan",
@@ -1256,5 +1265,6 @@
   "ui.workspace.clear_done": "{forgotten} dari {total} memori dihapus.",
   "ui.page.routines.invalid_schedule": "Jadwal tidak bisa dibaca; contoh: setiap hari jam 07.",
   "ui.page.routines.schedule_hint": "Contoh: setiap hari jam 07",
-  "ui.page.tools.find_limits": "Mencocokkan nama berkas (bukan bahasa alami) di Documents, Downloads, dan Desktop; kata 3+ karakter; maksimal 3 hasil; isi tidak dicari."
+  "ui.page.tools.find_limits": "Mencocokkan nama berkas (bukan bahasa alami) di Documents, Downloads, dan Desktop; kata 3+ karakter; maksimal 3 hasil; isi tidak dicari.",
+  "ui.page.health.subtitle": "Kondisi aplikasi"
 }
