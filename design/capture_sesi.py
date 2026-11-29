@@ -119,6 +119,11 @@ def main():
 
     import main as app_main
 
+    # The redesign's labels are Indonesian; the capture shows the words the
+    # user reads, not the default catalogue.
+    from core import i18n
+    i18n.set_locale("id")
+
     # KEYLESS, HONESTLY: the checkout may carry the user's real config and
     # memory. The capture reads neither — a new machine is what it shows.
     from memory import config_manager, memory_manager

@@ -64,6 +64,13 @@ def test_the_package_has_exactly_the_mockup_modules():
         "orb_paint.py", "shell.py", "theme.py", "toast_queue.py", "tray.py",
         "tray_pages.py", "tray_paint.py", "tray_panel.py",
         "tray_panel_model.py", "tray_panel_wiring.py", "tray_theme.py",
+        # THE REDESIGNED TRAY (design/redesign/ stage 2) split the 680-line
+        # `tray_paint` at the ceiling: the main page's STATE painters (mode
+        # pill, nav pills, quick cards, the honest conversation slot, the
+        # permission LEDs, the theme surfaces) moved to `tray_paint_main`,
+        # and the header's small vector icons became `tray_glyphs` — drawn
+        # as QPainter primitives because fonts lie about glyph coverage.
+        "tray_glyphs.py", "tray_paint_main.py",
         # R20's keyboard contract, split off `tray_panel` at the 600-line
         # ceiling: the panel owns lifecycle, this owns accessible names, the
         # declared tab order, and Enter/Esc. The pure traversal policy lives

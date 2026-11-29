@@ -63,7 +63,7 @@ from ui.tray_pages import (
     build_history, build_main, build_permissions, panel_position,
 )
 from ui.tray_panel_model import (
-    ALL_QUICK_KEYS, LEGACY_QUICK_KEYS, MODE_LABELS, MODE_ORDER, NAV_ORDER, NAV_PAGES, PERMISSIONS,
+    ALL_QUICK_KEYS, LEGACY_QUICK_KEYS, MODE_ORDER, PERMISSIONS,
     Snapshot, _t, snapshot,
 )
 
@@ -499,41 +499,11 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         and a search box that forgets what you typed is a search box you stop
         using.
         """
-        self._labels["title"] = _placed(window, QLabel, 24, 22, 200, 24,
-                                        _t("ui.panel.title"))
-        self._labels["subtitle"] = _placed(window, QLabel, 24, 46, 412, 20, "")
-        # THE THEME SWITCH. Board 17a draws the same panel in light colours and
-        theme_button = QPushButton(window)
-        theme_button.setGeometry(408, 22, 28, 24)
-        theme_button.setToolTip(_t("ui.panel.theme"))
-        theme_button.clicked.connect(self.press_theme)
-        self._buttons["theme"] = theme_button
-        self._labels["theme"] = theme_button
+        # The header and page furniture are built by `pages_build`, the
+        # module that owns the panel's geometry and builders.
+        from ui.pages_build import build_header_controls
 
-        for index, mode in enumerate(MODE_ORDER):
-            # The artboard's own three words. A mode label is not translated
-            button = QPushButton(_t(f"ui.panel.mode.{mode}") or MODE_LABELS[mode],
-                                 window)
-            button.setGeometry(24 + index * 138, 74, 136, 38)
-            button.clicked.connect(lambda _checked=False, m=mode: self.press_mode(m))
-            self._buttons[f"mode:{mode}"] = button
-
-        # Navigation segments, board 5. One button per destination; the active
-        # one (matching `panel._page`) is filled by `mark_nav` in the painter.
-        # Five fit the width with a small gap: 5 * 76 + 4 * 8 = 412.
-        for index, key in enumerate(NAV_ORDER):
-            button = QPushButton(_t(f"ui.panel.nav.{key}"), window)
-            button.setGeometry(24 + index * 84, 112, 76, 28)
-            page = NAV_PAGES[key]
-            button.clicked.connect(
-                lambda _checked=False, p=page: self.set_page(p))
-            self._buttons[f"nav:{key}"] = button
-
-        # Board 05a's hold strip. Hidden entirely outside Fokus: a strip that
-        # says "0 tertahan" in a mode that holds nothing is noise. It sits
-        # between the permission cards and the command field.
-        self._labels["held"] = _placed(window, QLabel, 24, 545, 412, 45, "")
-        self._labels["held"].hide()
+        build_header_controls(self, window, QLabel, QPushButton)
 
         page = QWidget(window)
         from ui.pages_build import make_page
