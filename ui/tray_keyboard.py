@@ -143,10 +143,8 @@ def apply_tab_order(panel) -> list[str]:
             if first is None:
                 first = widget
             else:
-                window.setTabOrder(first)
+                window.setTabOrder(first, widget)
                 first = widget
-        if first is not None:
-            window.setTabOrder(first)
     except Exception as e:                           # noqa: BLE001
         panel._note(f"tab order would not apply — {type(e).__name__}: {e}")
     return ids

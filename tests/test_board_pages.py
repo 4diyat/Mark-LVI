@@ -1213,3 +1213,175 @@ def test_routine_store_unavailable_is_not_reported_as_empty(panel_module, monkey
     assert 'Tidak diketahui' in panel._labels['subtitle'].text()
     assert not panel._buttons['rt_toggle:0'].isVisible()
     assert not panel._buttons['rt_delete:0'].isVisible()
+
+
+# ── board 14: the gate activity rows and the stage-5 artboard additions ─────
+
+def test_gate_activity_reads_the_audit_log_and_translates_outcomes(monkeypatch):
+    """AKTIVITAS GERBANG is the audit log the execution gate already writes.
+
+    The newest three records, newest first; `done`/`requested`/`run`/
+    `unverified` draw as allowed, `awaiting`/`held` as awaiting (a person
+    still has to press something), `failed` as failed. A broken log is an
+    empty list, never a row invented to fill the artboard's three lines.
+    """
+    from core import audit_log
+    from ui import pages_admin
+
+    class FakeLog:
+        def __init__(self, records):
+            self._records = records
+
+        def entries(self, limit=None):
+            return self._records[-limit:] if limit else self._records
+
+    records = [
+        {"tool": "save_memory", "level": "safe", "outcome": "done", "at": "t1"},
+        {"tool": "os_control", "level": "risky", "outcome": "awaiting", "at": "t2"},
+        {"tool": "screen_process", "level": "safe", "outcome": "requested", "at": "t3"},
+        {"tool": "clipboard_read", "level": "medium", "outcome": "failed", "at": "t4"},
+    ]
+    monkeypatch.setattr(audit_log, "shared", lambda: FakeLog(records))
+    rows = pages_admin.gate_activity(3)
+    assert [(row["tool"], row["state"]) for row in rows] == [
+        ("clipboard_read", "failed"), ("screen_process", "allowed"),
+        ("os_control", "awaiting")]
+
+    class BrokenLog:
+        def entries(self, limit=None):
+            raise RuntimeError("unreadable")
+
+    monkeypatch.setattr(audit_log, "shared", lambda: BrokenLog())
+    assert pages_admin.gate_activity(3) == []
+
+
+def test_board_14_paints_gate_rows_and_led_dots(panel_module, monkeypatch):
+    """The security page's gate rows name real tools with the real states."""
+    from core import audit_log
+    from ui import pages_admin
+
+    class FakeLog:
+        def __init__(self, records):
+            self._records = records
+
+        def entries(self, limit=None):
+            return self._records[-limit:] if limit else self._records
+
+    monkeypatch.setattr(
+        audit_log, "shared",
+        lambda: FakeLog([
+            {"tool": "save_memory", "level": "safe", "outcome": "done"},
+            {"tool": "os_control", "level": "risky", "outcome": "awaiting"},
+        ]))
+    tray_panel, tray_paint = panel_module
+    panel = tray_panel.TrayPanel({})
+    panel.open()
+    panel.set_page("security")
+    tray_paint.paint(panel, panel.snapshot)
+
+    # Newest first: os_control was recorded after save_memory.
+    assert panel._labels["sec_gate_name:0"].text() == "os_control"
+    assert panel._labels["sec_gate_state:0"].text() == "Menunggu konfirmasi"
+    assert panel._labels["sec_gate_name:1"].text() == "save_memory"
+    assert panel._labels["sec_gate_state:1"].text() == "Diizinkan"
+    # Row three stays empty: the log has two records, not three.
+    assert panel._labels["sec_gate_name:2"].text() == ""
+    # The LED dots carry the state colour, and the closing note is the
+    # artboard's own sentence.
+    assert panel._labels["sec_gate_led:0"].styleSheet() != ""
+    assert panel._labels["sec_note_bottom"].text() == (
+        "Mode Tamu dihapus dari produk — verifikasi identitas suara "
+        "menggantikannya.")
+    _ = pages_admin
+
+
+def test_board_14_voice_card_draws_the_artboards_status_pill(panel_module):
+    """VERIFIKASI SUARA carries the pill hard against the card's top-right."""
+    tray_panel, tray_paint = panel_module
+    panel = tray_panel.TrayPanel({})
+    panel.open()
+    panel.set_page("security")
+    tray_paint.paint(panel, panel.snapshot)
+
+    pill = panel._labels["va_pill"]
+    assert pill.x() >= 300 and pill.y() >= 190, "the pill hugs the card's top-right"
+    # No voiceprint exists in this store: the honest word is the off one.
+    assert pill.text() == "Nonaktif"
+
+
+# ── board 9: the search pill filters the store it lists ─────────────────────
+
+def test_memory_search_filters_the_same_store_the_list_reads(panel_module):
+    """The pill filters `entries()` at paint time — no second index."""
+    tray_panel, tray_paint = panel_module
+    panel = tray_panel.TrayPanel({})
+    panel.open()
+    panel.set_page("memory")
+    tray_paint.paint(panel, panel.snapshot)
+    all_cards = sum(1 for key in panel._labels if str(key).startswith("mem_"))
+    _ = all_cards
+
+    panel._memory_query = "yak tida pernah ada kata ini"
+    tray_paint.paint(panel, panel.snapshot)
+    # The column holds exactly one card: the no-match sentence, in the
+    # query's own words.
+    column = panel._memory_column
+    texts = [column.itemAt(i).widget().text() for i in range(column.count())
+             if column.itemAt(i).widget() is not None]
+    assert any("yak tida pernah ada kata ini" in text for text in texts), texts
+
+
+# ── board 16: the reload pill, the version, the risk pill, the chips ────────
+
+def test_plugins_page_has_a_real_reload_pill_and_handler(panel_module):
+    """"Muat ulang" is a wired control, not a drawing: it presses
+    `plugins_reload`, which routes to the shell's reload hook."""
+    from tests.test_tray_panel_wiring import FakeShell
+    from ui import plugin_panel, tray_panel_wiring
+
+    tray_panel, tray_paint = panel_module
+    actions = tray_panel_wiring.actions_for(FakeShell())
+    assert "plugins_reload" in actions
+    reloaded = []
+    shell = type("Shell", (), {"reload_plugins": lambda self=None: reloaded.append(True)})()
+    assert plugin_panel.plugin_reload(shell) is True and reloaded == [True]
+
+    panel = tray_panel.TrayPanel(actions)
+    panel.open()
+    panel.set_page("plugins")
+    tray_paint.paint(panel, panel.snapshot)
+    assert panel._buttons["pl_reload"].text() == "Muat ulang"
+
+
+def test_plugins_page_cards_draw_the_manifests_facts(panel_module):
+    """Name · version, the risk pill in the gate's vocabulary, permission
+    chips — all manifest facts, never invented."""
+    tray_panel, tray_paint = panel_module
+    rows = [dict(name="trading", valid=True, enabled=False,
+                 permissions=["network", "shell"], error="",
+                 version="2.1.0", level="risky")]
+    panel = tray_panel.TrayPanel({"plugins_list": lambda: rows})
+    panel.open()
+    panel.set_page("plugins")
+    tray_paint.paint(panel, panel.snapshot)
+
+    name = panel._labels["pl_name:0"].text()
+    assert "trading" in name and "v2.1.0" in name
+    assert panel._labels["pl_level:0"].text() == "berisiko"
+    chips = panel._labels["pl_chips:0"].text()
+    assert "Jaringan" in chips and "Sistem" in chips
+    # An unstated level draws as risky — the way the gate itself treats it.
+    rows[0]["level"] = ""
+    tray_paint.paint(panel, panel.snapshot)
+    assert panel._labels["pl_level:0"].text() == "berisiko"
+
+
+def test_plugin_reload_without_the_hook_is_reported_not_pretended(indonesian):
+    """A shell with no reload hook gets a sentence, never a silent no-op."""
+    from ui import plugin_panel
+
+    lines = []
+    shell = type("Shell", (), {})()
+    shell.write_log = lambda line: lines.append(line)
+    assert plugin_panel.plugin_reload(shell) is False
+    assert lines and "Muat ulang tidak tersedia" in lines[0]

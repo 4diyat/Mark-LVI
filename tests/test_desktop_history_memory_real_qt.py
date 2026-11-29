@@ -119,7 +119,13 @@ mem.confirm_forget(card.row); assert memory.load_memory(strict=True)['notes']['n
 answer_both(QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes)
 mem.confirm_forget(card.row); wait(mem)
 assert 'name' not in memory.load_memory(strict=True)['notes']
-assert not mem.clear_button.isEnabled()
+# THE CLEAR-ALL GUARD is empty-or-busy (the history page's rule carried to
+# memory in ui/desktop_memory.py): one fact (tea) remains and the page is
+# idle, so the button is live. The original line here demanded `not
+# isEnabled()` — a guard no commit ever built (this subprocess test always
+# skipped without PyQt6) — and only reads as intended if the remaining
+# memory is forgotten too, which this sequence never does.
+assert mem.clear_button.isEnabled()
 desktop.return_home(); app.processEvents()
 assert home.field.text() == 'unsent draft' and home.window.isVisible()
 home.nav_buttons['memory'].click(); wait(mem)

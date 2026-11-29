@@ -58,6 +58,28 @@ def paint_memory(panel, snap) -> None:
     # `panel_head()`, rendered in the shared subtitle at (24,54).
     labels["mem_section"].setText(_t("ui.page.memory.section"))
 
+    # THE SEARCH PILL: placeholder text is repainted with the locale; the
+    # magnifier is drawn as a pixmap beside it (a font's glyph coverage lies,
+    # the same reason the header's icons are QPainter primitives).
+    search = labels.get("mem_search")
+    if search is not None:
+        search.setPlaceholderText(_t("ui.page.memory.search"))
+    glyph = labels.get("mem_search_glyph")
+    if glyph is not None:
+        pal = PALETTES[getattr(panel, "_theme", "dark")]
+        glyph.setStyleSheet("background:transparent;border:none;")
+        try:
+            from ui import tray_glyphs
+            glyph.setPixmap(tray_glyphs.pixmap("search", pal["muted"], 16))
+        except Exception:  # noqa: BLE001 - stub Qt cannot rasterize
+            pass
+    foot = labels.get("mem_foot")
+    if foot is not None:
+        foot.setText(_t("ui.page.memory.footnote"))
+        foot.setStyleSheet(
+            f"color:{PALETTES[getattr(panel, '_theme', 'dark')]['muted']};"
+            "background:transparent;font-size:12px;")
+
     # THE LIST IS REBUILT FROM THE STORE ON EVERY PAINT. The section marker
     # and the two pills are this page's own frame; the rows are the store's.
     # `populate_memory` clears the column and adds one card per entry (plus a
@@ -341,76 +363,13 @@ def paint_help(panel, snap) -> None:
 # ── boards 14, 15, 16, 18, 21, 22 ────────────────────────────────────────────
 
 def paint_security(panel, snap) -> None:
-    from ui import pages_admin
+    """Board 14. The painter lives in `ui/pages_security.py` — pages_paint
+    crossed the 600-line ceiling when the artboard's gate activity, LED dots
+    and status pill arrived; the split is the ceiling doing its job."""
+    from ui.pages_security import paint_security as paint
 
-    labels = _labels(panel)
-    labels["sec_levels_header"].setText(_t("ui.page.security.levels"))
-    counts = pages_admin.level_counts()
-    # THE GLYPH each level card draws at its right edge (b14): a tick for
-    # Aman, an undo arrow for Sedang, an exclamation for Berisiko, in the
-    # level's own colour. The cards had the name, note and count but not
-    # the marker that says which policy the row carries.
-    pal = PALETTES[getattr(panel, "_theme", "dark")]
-    glyphs = {"safe": ("✓", pal["accent"]),
-              "medium": ("↶", pal["amber"]),
-              "risky": ("!", pal["red"])}
-    for index, (level, name_key, note_key) in enumerate(pages_admin.levels()):
-        labels[f"sec_name:{index}"].setText(_t(name_key))
-        labels[f"sec_note:{index}"].setText(_t(note_key))
-        labels[f"sec_count:{index}"].setText(str(counts.get(level, 0)))
-        glyph_text, glyph_colour = glyphs.get(level, ("", pal["muted"]))
-        glyph = labels.get(f"sec_glyph:{index}")
-        if glyph is not None:
-            glyph.setText(glyph_text)
-            glyph.setStyleSheet(
-                f"color:{glyph_colour};background:transparent;"
-                f"font-size:16px;font-weight:700;")
-    state = getattr(panel, "_os_control", None)  # OS-control state from the panel
-    if state is None:
-        from actions.os_control import read_state
-        enabled = read_state()
-        labels["sec_os"].setText(_t("ui.page.security.os_off"))
-    else:
-        enabled = state.get("enabled", False)
-        labels["sec_os"].setText(_t("ui.page.security.os_on") if enabled
-                                 else _t("ui.page.security.os_off"))
-    os_toggle = panel._buttons.get("sec_os_toggle")
-    if os_toggle is not None:
-        os_toggle.setChecked(bool(enabled))
-        os_toggle.setToolTip(_t("ui.page.security.os.toggle"))
-    os_confirm = panel._buttons.get("sec_os_confirm")
-    if os_confirm is not None:
-        need_confirm = not enabled
-        os_confirm.setVisible(need_confirm)
-        os_confirm.setText(_t("ui.page.security.os.confirm"))
-        os_confirm.setToolTip(
-            _t("ui.page.security.os.confirm.tip") if need_confirm else "")
+    paint(panel, snap)
 
-    # VERIFIKASI SUARA: the deleted guest-mode card now carries the voice gate.
-    labels["va_header"].setText(_t("ui.page.security.voice_auth"))
-    va = str(getattr(snap, "voice_auth", "off") or "off")
-    labels["va_status"].setText(_t(f"ui.page.security.voice_auth.{va}"))
-    toggle = panel._buttons.get("va_toggle")
-    if toggle is not None:
-        # Reflects the STORED setting, not the live state (locked is still "on").
-        from memory.config_manager import get_voice_auth_enabled
-        try:
-            toggle.setChecked(bool(get_voice_auth_enabled()))
-        except Exception:
-            toggle.setChecked(False)
-        toggle.setToolTip(_t("ui.page.security.voice_auth.toggle"))
-    enroll = panel._buttons.get("va_enroll")
-    if enroll is not None:
-        enroll.setText(_t("ui.page.security.voice_auth.enroll"))
-    delete = panel._buttons.get("va_delete")
-    if delete is not None:
-        delete.setText(_t("ui.page.security.voice_auth.delete"))
-    labels["va_card"].setStyleSheet(
-        f"background:{PALETTES[panel._theme]['panel']};border-radius:12px;"
-        f"border:1px solid {PALETTES[panel._theme]['amber']};")
-    labels["sec_os"].setStyleSheet(
-        f"background:{PALETTES[panel._theme]['panel']};border-radius:12px;"
-        f"border:1px solid {PALETTES[panel._theme]['panel']};")
 
 def paint_access(panel, snap) -> None:
     from ui import pages_admin

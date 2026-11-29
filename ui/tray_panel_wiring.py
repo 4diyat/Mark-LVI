@@ -473,7 +473,7 @@ def actions_for(shell: "AmbientShell") -> dict:
     handler — a missing key is a control that does nothing, and the panel
     reports it, but the report is not a substitute for the wiring existing.
     """
-    from ui import pages_actions
+    from ui import pages_actions, plugin_panel
     from core import undo as undo_core
 
     return {
@@ -502,9 +502,9 @@ def actions_for(shell: "AmbientShell") -> dict:
         "tools_layout": lambda i: pages_actions.tools_layout(shell, i),
         "tools_clear": lambda: pages_actions.tools_clear(shell),
         "tools_safe": lambda: pages_actions.tools_mark_safe(shell),
-        "plugins_list": lambda: (shell.get_plugins() if callable(
-            getattr(shell, "get_plugins", None)) else None),
+        "plugins_list": lambda: (shell.get_plugins() if callable(getattr(shell, "get_plugins", None)) else None),
         "plugin_toggle": lambda name, on, permissions: pages_actions.plugin_toggle(shell, name, on, permissions),
+        "plugins_reload": lambda: plugin_panel.plugin_reload(shell),
         "consent": lambda allowed: pages_actions.consent_answer(shell, allowed),
         # Board 7's four-step onboarding ladder: advance, back, and the
         # presence-mode toggle the presence step reuses the consent switch for.

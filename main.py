@@ -784,6 +784,7 @@ class JarvisLive:
         )
         self.ui.get_plugins = self._plugin_registry.list_for_ui
         self.ui.get_plugin_settings = self._plugin_registry.settings_schemas  # ⚙ settings tab
+        self.ui.reload_plugins = self.reload_plugins  # the panel's "Muat ulang"
         self.ui.request_say = self.plugin_say   # plugins: mid-task speech channel
 
         # ── Wake word ────────────────────────────────────────────────────────
@@ -1192,6 +1193,35 @@ class JarvisLive:
             asyncio.run_coroutine_threadsafe(_say(), loop)
         except Exception as e:
             print(f"[PluginSay] {e}")
+
+    def reload_plugins(self) -> None:
+        """Re-scan the plugins directory and rebind the UI's providers.
+
+        THE PANEL'S "MUAT ULANG" BUTTON LANDS HERE. Discovery ran once at boot;
+        a plugin dropped into the folder afterwards was invisible until the
+        next restart. This is the same `discover_plugins` call with the same
+        arguments, so a reload is a boot for the plugins alone: validated
+        manifests, hash checks and gate levels all run again. After the scan,
+        the shell's providers point at the new registry and
+        `on_plugins_changed` reconnects whatever held the old one.
+        """
+        from core.plugin_loader import discover_plugins
+
+        _inline_names = {t["name"] for t in TOOL_DECLARATIONS}
+        _core_names = (_inline_names | self._action_registry.names())
+        self._plugin_registry = discover_plugins(
+            plugins_dir=Path(__file__).resolve().parent / "plugins",
+            core_tool_names=_core_names,
+            logger=lambda msg: print(f"[Plugins] {msg}"),
+            notify=lambda msg: self.ui.write_log(f"SYS: {msg}"),
+        )
+        self.ui.get_plugins = self._plugin_registry.list_for_ui
+        self.ui.get_plugin_settings = self._plugin_registry.settings_schemas
+        reconnect = getattr(self.ui, "on_plugins_changed", None)
+        if callable(reconnect):
+            reconnect()
+        print("[Plugins] registry reloaded — %d plugin file(s)"
+              % len(self._plugin_registry.list_for_ui()))
 
     def _fire_routine(self, routine: Routine) -> None:
         """Called BY the scheduler thread when a routine is due.

@@ -439,8 +439,16 @@ class _Object:
     # Tab order is STATE on the window. R20 declares the order with the pure
     # `core.keyboard_nav` policy and applies it with `setTabOrder`; storing
     # the sequence is what lets a test assert the ORDER the panel declared,
-    # not merely that the call was made.
-    def setTabOrder(self, first):
+    # not merely that the call was made. Qt's contract is a CHAIN — pairs,
+    # first → second — so the stub keeps the sequence of every first widget
+    # a pair named (the old one-argument form recorded a single widget and
+    # let a broken chain look applied).
+    def setTabOrder(self, first, second=None):
+        order = self.__dict__.setdefault("_tab_order_seq", [])
+        if first not in order:
+            order.append(first)
+        if second is not None and second not in order:
+            order.append(second)
         self._tab_order = first
 
     def tabOrder(self):

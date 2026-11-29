@@ -121,6 +121,29 @@ def _paint(key: str, painter: QPainter, color: str) -> None:
         _pen(painter, color, 2.0)
         painter.drawLine(QPointF(3.6, 3.6), QPointF(12.4, 12.4))
         painter.drawLine(QPointF(12.4, 3.6), QPointF(3.6, 12.4))
+    elif key == "network":                    # a signal arc
+        _pen(painter, color)
+        painter.drawArc(QRectF(2.4, 2.4, 11.2, 11.2), 40 * 16, 100 * 16)
+        painter.drawArc(QRectF(4.8, 4.8, 6.4, 6.4), 40 * 16, 100 * 16)
+        painter.drawEllipse(QRectF(6.6, 11.0, 2.8, 2.8))
+    elif key == "folder":                     # a folder
+        _pen(painter, color)
+        _path(painter, color, lambda p: p.addRoundedRect(
+            QRectF(2.0, 4.4, 12.0, 8.4), 2, 2))
+        painter.drawLine(QPointF(2.0, 4.4), QPointF(6.4, 4.4))
+        painter.drawLine(QPointF(6.4, 4.4), QPointF(8.0, 6.2))
+    elif key == "shell":                      # a terminal prompt
+        _pen(painter, color)
+        painter.drawRoundedRect(QRectF(2.0, 2.8, 12.0, 10.4), 2, 2)
+        painter.drawPolyline([QPointF(4.6, 6.4), QPointF(7.0, 8.0),
+                              QPointF(4.6, 9.6)])
+        painter.drawLine(QPointF(8.4, 9.8), QPointF(11.4, 9.8))
+    elif key == "audio":                      # a speaker
+        _path(painter, color, lambda p: p.addPolygon(QPolygonF([
+            QPointF(2.6, 6.4), QPointF(5.4, 6.4), QPointF(9.0, 3.2),
+            QPointF(9.0, 12.8), QPointF(5.4, 9.6), QPointF(2.6, 9.6)])))
+        _pen(painter, color)
+        painter.drawArc(QRectF(8.4, 5.4, 5.4, 5.4), -50 * 16, 100 * 16)
     else:                                     # unknown key: draw nothing
         return
 

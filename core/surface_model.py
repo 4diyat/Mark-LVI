@@ -34,6 +34,7 @@ WHAT IT DOES NOT DECIDE
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Mapping
 
 
 @dataclass(frozen=True)
@@ -88,14 +89,28 @@ def forget_memory_entry(entry) -> bool:
     one path, so neither can delete the wrong memory through a stale path.
 
     `entry` may be a `MemoryEntry` (the canonical model) or any row/pair the
-    detail route accepts; both resolve to the same `(category, key)`.
+    detail route accepts. A row that carries its own `value`/`updated` keeps
+    them — the unchanged check is about what the caller READ, and
+    `resolve_memory` collapses a row to bare identity. A bare pair or target
+    deletes by identity against the store's current value.
     """
     if isinstance(entry, MemoryEntry):
         row = entry.row
     else:
         from core.detail_route import resolve_memory
 
-        row = resolve_memory(entry).row
+        target = resolve_memory(entry)
+        carried = getattr(entry, "get", None)
+        if callable(carried) and entry.get("value") is not None:
+            row = dict(entry)                # the row the caller actually read
+        else:
+            row = None
+            for candidate in load_memory_entries():
+                if candidate.identity == target.identity:
+                    row = candidate.row
+                    break
+            if row is None:
+                row = {"category": target.category, "key": target.key}
     if not row.get("key"):
         return False
     try:

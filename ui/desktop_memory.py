@@ -87,8 +87,14 @@ class MemoryCard(QFrame):
         self._collapse()
         return False
 
-    def expand(self) -> bool:
-        """Open this card's details. Returns True if it was closed and opened."""
+    def open_details(self) -> bool:
+        """Open this card's details. Returns True if it was closed and opened.
+
+        NAMED FOR THE ACTION, NOT THE WIDGET: the card's button is
+        `self.expand`, so a method of the same name would shadow it and
+        `card.expand.click()` — the real control — would call a method.
+        The workspace's expand_memory routes through `open_details`.
+        """
         if self.details.isHidden():
             self.details.setVisible(True)
             self.delete.setVisible(True)
@@ -181,6 +187,11 @@ class MemoryPage(QWidget):
     def _finish_read(self, rows, error):
         self._loading = False
         self.refresh_button.setEnabled(True)
+        # THE CLEAR-ALL GUARD, the history page's rule carried over: "Hapus
+        # semua" lives only while there is something to clear and no delete
+        # is in flight. An empty store has nothing for it to do; a page mid
+        # delete must not offer a second destructive action.
+        self.clear_button.setEnabled(bool(rows) and not self._busy)
         if error is not None:
             self.memory_count.setText(_t('ui.workspace.unknown'))
             self.status.setText(_t('ui.workspace.memory_unavailable'))
@@ -209,7 +220,7 @@ class MemoryPage(QWidget):
         key = getattr(target, "key", "")
         for card in self.memory_cards:
             if (str(card.row.get("category") or ""), str(card.row.get("key") or "")) == (category, key):
-                return card.expand()
+                return card.open_details()
         return False
 
     def confirm_forget(self, row):
@@ -254,6 +265,10 @@ class MemoryPage(QWidget):
             self.status.setText(_t('ui.workspace.forget_failed'))
             print(f'[JARVIS] Memory deletion failed: {error}')
         elif not result:
+            # REFUSED, not failed: the fact changed since it was read. The
+            # store is unchanged, so the clear-all guard is what the shown
+            # cards say it is; a successful delete re-reads instead.
+            self.clear_button.setEnabled(bool(self.memory_cards))
             self.status.setText(_t('ui.workspace.memory_changed'))
         else:
             self.refresh()
@@ -351,6 +366,7 @@ class MemoryPage(QWidget):
             return
         self._busy = True
         self.refresh_button.setEnabled(False)
+        self.clear_button.setEnabled(False)
         for card in self.memory_cards:
             card.delete.setEnabled(False)
         self.status.setText(tr('Menghapus…', 'Deleting…'))
