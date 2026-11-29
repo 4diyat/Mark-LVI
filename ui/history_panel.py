@@ -7,49 +7,87 @@ from ui.tray_panel_model import _t
 
 def build_history(panel, page) -> None:
     from PyQt6.QtCore import Qt
-    from PyQt6.QtWidgets import QLabel, QPushButton
+    from PyQt6.QtWidgets import QLabel, QLineEdit, QPushButton
 
     page.hide()
     panel._pages[PAGE_HISTORY] = page
-    panel._labels['history_count'] = _at(page, QLabel, 24, 46, 412, 20, '')
+    # R19 state: the search query and time window live on the panel, not the
+    # snapshot — they are view filters over the transcript the snapshot carries.
+    panel._history_query = getattr(panel, '_history_query', '')
+    panel._history_filter = getattr(panel, '_history_filter', 'all')
+    panel._history_since = ''
+    panel._history_until = ''
+    # ── header + Ringkasan hari ini card ──────────────────────────────
+    panel._labels['history_count'] = _at(page, QLabel, 24, 40, 412, 16, '')
+    panel._labels['summary_card'] = _at(page, QLabel, 24, 58, 412, 76, '')
+    panel._labels['summary_title'] = _at(page, QLabel, 36, 62, 280, 16, '')
+    summary_text = _at(page, QLabel, 36, 80, 412, 34, '')
+    summary_text.setTextFormat(Qt.TextFormat.PlainText)
+    summary_text.setWordWrap(True)
+    panel._labels['summary_text'] = summary_text
+    panel._labels['summary_note'] = _at(page, QLabel, 36, 116, 280, 14, '')
+    jump = QPushButton('', page)
+    jump.setGeometry(300, 112, 136, 22)
+    jump.clicked.connect(lambda: _jump_transcript(panel))
+    panel._buttons['summary_jump'] = jump
+    # ── text search field ─────────────────────────────────────────────
+    search = QLineEdit(page)
+    search.setGeometry(24, 138, 412, 26)
+    search.setPlaceholderText(_t('ui.panel.history.search_placeholder'))
+    search.textChanged.connect(lambda text: _on_search(panel, text))
+    panel._labels['search_field'] = search
+    # ── time filter segmented buttons ────────────────────────────────
+    for key, x in (('all', 24), ('morning', 124), ('afternoon', 224), ('evening', 324)):
+        button = QPushButton('', page)
+        button.setGeometry(x, 168, 96 if key != 'evening' else 112, 24)
+        button.clicked.connect(lambda _checked=False, k=key: _set_filter(panel, k))
+        panel._buttons[f'filter_{key}'] = button
+    # ── transcript timeline ──────────────────────────────────────────
+    panel._labels['transcript_header'] = _at(page, QLabel, 24, 196, 412, 14, '')
     for index in range(4):
-        y = 82 + index * 78
-        panel._labels[f'history_card:{index}'] = _at(page, QLabel, 24, y, 412, 70, '')
-        dot = _at(page, QLabel, 40, y + 18, 10, 10, '')
+        y = 214 + index * 26
+        row = _at(page, QLabel, 24, y, 412, 22, '')
+        row.setTextFormat(Qt.TextFormat.PlainText)
+        panel._labels[f'transcript:{index}'] = row
+    # ── undo cards (identity-safe, worker callback) ──────────────────
+    for index in range(4):
+        y = 320 + index * 50
+        panel._labels[f'history_card:{index}'] = _at(page, QLabel, 24, y, 412, 42, '')
+        dot = _at(page, QLabel, 40, y + 14, 10, 10, '')
         panel._labels[f'history_dot:{index}'] = dot
-        label = _at(page, QLabel, 60, y + 9, 248, 25, '')
+        label = _at(page, QLabel, 60, y + 6, 248, 22, '')
         label.setTextFormat(Qt.TextFormat.PlainText)
         panel._labels[f'history:{index}'] = label
-        panel._labels[f'history_meta:{index}'] = _at(page, QLabel, 60, y + 38, 248, 18, '')
+        panel._labels[f'history_meta:{index}'] = _at(page, QLabel, 60, y + 26, 248, 14, '')
         button = QPushButton('', page)
-        button.setGeometry(320, y + 21, 100, 28)
+        button.setGeometry(320, y + 10, 100, 24)
         button.clicked.connect(lambda _checked=False: undo_clicked(panel))
         panel._buttons[f'undo:{index}'] = button
-    panel._labels['history_page'] = _at(page, QLabel, 112, 399, 230, 24, '')
+    panel._labels['history_page'] = _at(page, QLabel, 112, 516, 230, 20, '')
     def move_page(delta):
         panel._history_page = getattr(panel, '_history_page', 0) + delta
         panel.refresh()
     for key, x, delta in (('prev', 24, -1), ('next', 352, 1)):
         button = QPushButton('', page)
-        button.setGeometry(x, 397, 84, 28)
+        button.setGeometry(x, 514, 84, 24)
         button.clicked.connect(lambda _checked=False, d=delta: move_page(d))
         panel._buttons[f'history_{key}'] = button
-    panel._labels['audit_header'] = _at(page, QLabel, 24, 438, 300, 18, '')
-    panel._labels['audit_card'] = _at(page, QLabel, 24, 462, 412, 80, '')
-    audit = _at(page, QLabel, 40, 470, 380, 64, '')
+    panel._labels['audit_header'] = _at(page, QLabel, 24, 542, 300, 14, '')
+    panel._labels['audit_card'] = _at(page, QLabel, 24, 560, 412, 40, '')
+    audit = _at(page, QLabel, 40, 566, 380, 36, '')
     audit.setTextFormat(Qt.TextFormat.PlainText)
     audit.setWordWrap(True)
     panel._labels['audit'] = audit
-    status = _at(page, QLabel, 24, 548, 412, 54, '')
+    status = _at(page, QLabel, 24, 604, 412, 22, '')
     status.setTextFormat(Qt.TextFormat.PlainText)
     status.setWordWrap(True)
     panel._labels['history_status'] = status
     export = QPushButton('', page)
-    export.setGeometry(24, 612, 200, 36)
+    export.setGeometry(24, 630, 200, 28)
     export.clicked.connect(lambda: _export(panel))
     panel._buttons['export'] = export
     clear = QPushButton('', page)
-    clear.setGeometry(236, 612, 200, 36)
+    clear.setGeometry(236, 630, 200, 28)
     clear.clicked.connect(lambda: _clear(panel))
     panel._buttons['clear'] = clear
 
@@ -119,6 +157,111 @@ def _clear(panel) -> None:
     panel.refresh()
 
 
+def _day_bounds(key: str) -> tuple[str, str]:
+    """Map a time-filter key to a `[since, until]` window on today's date.
+
+    Times are `YYYY-MM-DDTHH:MM:SS` so a string compare is chronological. The
+    window is computed from the panel's own clock, not the transcript's: a
+    filter is about when the user is looking, not what was recorded.
+    """
+    from datetime import date, timedelta
+
+    today = date.today()
+    if key == "morning":
+        return (f"{today.isoformat()}T00:00:00", f"{today.isoformat()}T11:59:59")
+    if key == "afternoon":
+        return (f"{today.isoformat()}T12:00:00", f"{today.isoformat()}T17:59:59")
+    if key == "evening":
+        return (f"{today.isoformat()}T18:00:00",
+                f"{(today + timedelta(days=1)).isoformat()}T00:00:00")
+    return ("", "")
+
+
+def _on_search(panel, text: str) -> None:
+    """Store the query and repaint the transcript timeline under it."""
+    panel._history_query = str(text or '')
+    panel.refresh()
+
+
+def _set_filter(panel, key: str) -> None:
+    """Pick a time window and repaint the transcript under it."""
+    panel._history_filter = str(key or 'all')
+    panel._history_since, panel._history_until = _day_bounds(panel._history_filter)
+    panel.refresh()
+
+
+def _jump_transcript(panel) -> None:
+    """From the summary card, clear the filters and focus the transcript.
+
+    The summary describes the day; the transcript is the raw record. Jumping
+    means showing the user the unfiltered timeline the summary was built from,
+    not hiding the summary.
+    """
+    panel._history_query = ''
+    panel._history_filter = 'all'
+    panel._history_since = ''
+    panel._history_until = ''
+    field = panel._labels.get('search_field')
+    if field is not None:
+        try:
+            field.clear()
+        except Exception:                            # noqa: BLE001
+            pass
+    panel.refresh()
+    header = panel._labels.get('transcript_header')
+    if header is not None:
+        try:
+            header.setFocus()
+        except Exception:                            # noqa: BLE001
+            pass
+
+
+def _paint_transcript(panel, snap, pal) -> None:
+    """Draw the searchable, time-filtered transcript timeline."""
+    from core import session_summary
+
+    labels = panel._labels
+    turns = [session_summary.Turn.from_entry(t) for t in snap.transcript]
+    matched = session_summary.search(turns, getattr(panel, '_history_query', ''))
+    windowed = session_summary.filter_by_time(
+        matched, since=getattr(panel, '_history_since', ''),
+        until=getattr(panel, '_history_until', ''))
+    labels['transcript_header'].setText(
+        _t('ui.panel.history.transcript_title', count=len(windowed)))
+    for index in range(4):
+        row = windowed[index] if index < len(windowed) else None
+        label = labels[f'transcript:{index}']
+        label.setVisible(row is not None)
+        if row is None:
+            label.setText('')
+            continue
+        who = _t('ui.panel.history.transcript_role_user' if row.role == 'user'
+                 else 'ui.panel.history.transcript_role_assistant')
+        when = row.time[11:16] if row.time else _t('ui.panel.history.transcript_no_time')
+        label.setText(f"{when} · {who}: {row.text}")
+        label.setToolTip(row.text)
+        label.setStyleSheet(f"color:{pal['text']};")
+
+
+def _paint_summary(panel, snap, pal) -> None:
+    """Draw the Ringkasan hari ini card, marked as a model summary."""
+    labels = panel._labels
+    card = labels['summary_card']
+    card.setStyleSheet(
+        f"background:{pal['card']};border:1px solid {pal['line']};border-radius:12px;")
+    labels['summary_title'].setText(_t('ui.panel.history.summary_title'))
+    labels['summary_note'].setText(_t('ui.panel.history.summary_note'))
+    summary = snap.summary
+    if summary is None or not getattr(summary, 'text', ''):
+        labels['summary_text'].setText(_t('ui.panel.history.summary_empty'))
+    else:
+        labels['summary_text'].setText(summary.text)
+        labels['summary_text'].setToolTip(summary.text)
+    jump = panel._buttons['summary_jump']
+    jump.setText(_t('ui.panel.history.summary_jump'))
+    jump.setEnabled(bool(snap.transcript))
+
+
 def paint_history(panel, snap) -> None:
     from PyQt6.QtCore import Qt
 
@@ -132,6 +275,9 @@ def paint_history(panel, snap) -> None:
     panel._history_visible_token = visible[0].get('token') if page == 0 and visible else None
     pal = PALETTES[panel._theme]
     labels['history_count'].setText(snap.history_subtitle)
+    # R19: summary card + searchable, filtered transcript timeline.
+    _paint_summary(panel, snap, pal)
+    _paint_transcript(panel, snap, pal)
     for index in range(4):
         row = visible[index] if index < len(visible) else None
         show_card = row is not None or (not rows and index == 0)
@@ -170,6 +316,19 @@ def paint_history(panel, snap) -> None:
         button.setToolTip(text)
         button.setEnabled(enabled)
         button.setStyleSheet('text-align:center;padding:0;')
+    # Time-filter segmented buttons: highlight the active one.
+    active_filter = getattr(panel, '_history_filter', 'all')
+    for key in ('all', 'morning', 'afternoon', 'evening'):
+        button = buttons[f'filter_{key}']
+        button.setText(_t(f'ui.panel.history.filter_{key}'))
+        on = key == active_filter
+        button.setEnabled(bool(snap.transcript))
+        button.setStyleSheet(
+            f"background:{pal['accent'] if on else pal['card']};"
+            f"color:{pal['text'] if on else pal['muted']};"
+            f"border:1px solid {pal['line']};border-radius:8px;" if on else
+            f"background:{pal['card']};color:{pal['muted']};"
+            f"border:1px solid {pal['line']};border-radius:8px;")
     labels['audit_header'].setText(_t('ui.panel.history.recent_audit'))
     labels['audit_card'].setStyleSheet(
         f"background:{pal['card']};border:1px solid {pal['line']};border-radius:12px;")

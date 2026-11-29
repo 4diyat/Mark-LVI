@@ -264,6 +264,8 @@ class Snapshot:
     history: tuple = ()
     history_available: bool = True
     audit: tuple = ()
+    transcript: tuple = ()
+    summary: object = None
     voice_auth: str = "off"
 
     @property
@@ -405,6 +407,42 @@ def _audit() -> tuple:
     return tuple(reversed(lines))
 
 
+def _transcript() -> tuple:
+    """Today's transcript turns, oldest first, for the Riwayat search and summary.
+
+    `core.history.read_day()` returns plain dicts, oldest first, already
+    defensive: a malformed line is skipped, a missing time is a blank string.
+    The panel never parses a transcript line itself — this is the only door.
+    """
+    from core import history as history_core
+
+    turns = _safe(lambda: history_core.read_day(), ()) or ()
+    return tuple(
+        {"role": str(t.get("role", "?")),
+         "text": str(t.get("text", "")),
+         "time": str(t.get("time", ""))}
+        for t in turns
+    )
+
+
+def _summary(turns: tuple):
+    """The model-generated summary of today's transcript, or None.
+
+    Built from `core.session_summary.build()`, which owns the policy: a
+    transcript with no turns summarises as "no conversation today", a turn
+    with no text is dropped. The summary is a MODEL summary, not a transcript,
+    and the panel labels it that way.
+    """
+    if not turns:
+        return None
+    from core import session_summary
+
+    built = _safe(lambda: session_summary.build(turns), None)
+    if built is None:
+        return None
+    return built[1]
+
+
 def _quota() -> tuple[int, int]:
     from core import suggestion_quota
 
@@ -468,6 +506,7 @@ def snapshot(page: str = "main") -> Snapshot:
     used, limit = _quota()
     perms = _permissions()
     history = _history()
+    transcript = _transcript()
     return Snapshot(
         mode=_mode(),
         page=str(page or "main"),
@@ -482,6 +521,8 @@ def snapshot(page: str = "main") -> Snapshot:
         history=history or (),
         history_available=history is not None,
         audit=_audit(),
+        transcript=transcript,
+        summary=_summary(transcript),
         voice_auth=str(_safe(voice_auth.status, "off") or "off"),
     )
 

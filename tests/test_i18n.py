@@ -151,6 +151,13 @@ def test_the_two_locales_are_not_the_same_file():
         # of the program already calls Ambient. "Fokus" and "Senyap" are already
         # Indonesian and stay as they are.
         "ui.page.installer.ambient",
+        # R18's health panel and R19's transcript role use a product name and
+        # technical terms Indonesian keeps as-is: "JARVIS" is the assistant's
+        # own name (the backronym `app.tagline` also refers to), and
+        # "Provider", "Speaker", "Diagnostics" are borrowed unchanged.
+        # Identical on purpose, not a locale copied from English.
+        "ui.page.health.provider", "ui.page.health.speaker", "ui.page.health.diagnostics",
+        "ui.panel.history.transcript_role_assistant",
     }
     shared = [key for key in shared
               if any(ch.isalpha() for ch in en[key])
