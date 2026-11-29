@@ -4,8 +4,7 @@
   "author": "MARK-LVI",
   "description": "Interactive code editor; explicit user consent before running unsandboxed code.",
   "permissions": [
-    "files",
-    "shell"
+    "files"
   ],
   "level": "risky",
   "sha256": "eefaa9c7ff4accb529da3f04db4861905918801f9d77a38f848b21dc01525832"

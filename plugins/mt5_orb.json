@@ -6,7 +6,8 @@
   "description": "Analisis ORB menggunakan konfigurasi dan data M1 Trading Terminal.",
   "permissions": [
     "network",
-    "files"
+    "files",
+    "input"
   ],
   "level": "medium",
   "sha256": "c68b85085fba2e2b03f7f9b8a7511c4d51875372eabac5f93222707a07e8d862",

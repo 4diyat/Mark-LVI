@@ -501,7 +501,7 @@ def test_the_manifest_says_what_the_source_actually_does():
     # Helper modules read configuration and connect to MT5, so the static
     # entrypoint scan alone is not the full permission inventory.
     manifest = pm.verify(ROOT / "plugins" / "mt5_orb.py", "mt5_orb")
-    assert set(manifest.permissions) == {"files", "network"}
+    assert set(manifest.permissions) == {"files", "network", "input"}
     assert manifest.ok
 
 
@@ -514,7 +514,7 @@ def test_a_declared_permission_plugin_ships_disabled():
     }
     assert rows["mt5_orb"]["valid"] is True
     assert rows["mt5_orb"]["enabled"] is False
-    assert rows["mt5_orb"]["permissions"] == ["network", "files"]
+    assert rows["mt5_orb"]["permissions"] == ["network", "files", "input"]
 
 
 def test_windows_mt5_numpy_abi_failure_explains_repair(mt5_helper, monkeypatch):

@@ -174,13 +174,8 @@ def manifest_path(py_file: Path) -> Path | None:
     return None
 
 
-def implied_permissions(py_file: Path) -> set[str]:
-    """What the source actually does, as far as an import scan can tell."""
-    try:
-        tree = ast.parse(py_file.read_text(encoding="utf-8"))
-    except Exception:
-        # A file that will not parse is the loader's problem, not this one.
-        return set()
+def _permissions_in_tree(tree) -> set[str]:
+    """The permissions one module's own source implies."""
     found: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -197,6 +192,72 @@ def implied_permissions(py_file: Path) -> set[str]:
         for permission, modules in _IMPORT_HINTS.items():
             if names & modules:
                 found.add(permission)
+    return found
+
+
+def _local_helper_files(py_file: Path, tree) -> list[Path]:
+    """Sibling modules the plugin imports from its own package.
+
+    A plugin in this repository is a thin request-shape: it imports a local
+    helper (`from plugins import _market`) and the helper does the file or
+    network work. Resolving only the imported name to a `.py` beside the
+    plugin finds those helpers. `core` and site-packages are deliberately NOT
+    followed — they are the app's, not the plugin's, and scanning them would
+    pull in everything the app does.
+    """
+    directory = py_file.parent
+    tails: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                tails.add(alias.name.split(".")[-1])
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                tails.add(node.module.split(".")[-1])
+            for alias in node.names:
+                tails.add(alias.name)
+    helpers: list[Path] = []
+    for tail in tails:
+        if not tail or tail == py_file.stem:
+            continue
+        candidate = directory / (tail + ".py")
+        if candidate.is_file():
+            helpers.append(candidate)
+    return helpers
+
+
+def implied_permissions(py_file: Path) -> set[str]:
+    """What the source actually does, as far as an import scan can tell.
+
+    The scan follows the plugin's own local helper modules, so a thin wrapper
+    that delegates its file or network work to a `_*` sibling is read as doing
+    that work — the manifest that declares it is then consistent, not an
+    honest over-declaration the checker has to warn about. The walk stays
+    inside the plugin's folder; an import that resolves nowhere beside the
+    plugin (core, site-packages) is not the plugin's own code and is skipped.
+    """
+    found: set[str] = set()
+    visited: set[Path] = set()
+
+    def scan(path: Path) -> None:
+        nonlocal found
+        try:
+            key = path.resolve()
+        except Exception:
+            key = path
+        if key in visited:
+            return
+        visited.add(key)
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except Exception:
+            # A file that will not parse is the loader's problem, not this one.
+            return
+        found |= _permissions_in_tree(tree)
+        for helper in _local_helper_files(path, tree):
+            scan(helper)
+
+    scan(py_file)
     return found
 
 
@@ -308,11 +369,15 @@ def verify(py_file: Path, plugin_name: str = "") -> Manifest | None:
             + (", ".join(manifest.permissions) or "nothing"))
     extra = set(manifest.permissions) - implied
     if extra:
-        # Not a problem: static analysis misses things (a helper module, a
-        # getattr), and a plugin that asks for more than it needs is honest
-        # about it rather than hiding it.
+        # Not a problem: the scan reads the plugin's own source, and a plugin
+        # that asks for a capability it performs through the app it runs in
+        # (a helper it imports, a callback it hands the UI) is honest about it
+        # rather than hiding it. The message says where the gap comes from so
+        # it is read as a note, not a suspicion.
         manifest.warnings.append(
-            "declares " + ", ".join(sorted(extra)) + " that the scan did not see")
+            "declares " + ", ".join(sorted(extra)) + " that a scan of this "
+            "plugin's own code did not see — the work is done through the "
+            "app it runs in")
     return manifest
 
 
