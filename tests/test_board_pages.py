@@ -397,24 +397,6 @@ def test_board_11_reads_the_pause_the_scheduler_reads(monkeypatch):
     assert rows == [], "no scheduled routines are stored, so the list is empty"
 
 
-def test_board_11_pause_button_flips_the_engines_flag(monkeypatch, tmp_path):
-    """The handler must write through `proactive._write_paused`."""
-    from actions import proactive
-    from ui import pages_actions
-
-    written = {}
-    monkeypatch.setattr(proactive, "_write_paused",
-                        lambda paused: written.setdefault("paused", paused))
-    monkeypatch.setattr(pages_actions, "_say", lambda shell, text: None)
-
-    class Shell:
-        pass
-
-    assert pages_actions.routines_pause(Shell()) is True
-    assert written == {"paused": True}, (
-        f"the button wrote {written}; it must pause the engine")
-
-
 def test_board_13_form_fill_refuses_an_unreviewed_url(monkeypatch):
     """No URL or other input can invoke the unavailable panel adapter."""
     from ui import pages_actions
@@ -833,13 +815,18 @@ def test_board_7_draws_the_four_step_onboarding_ladder(panel_module):
     step = panel._labels["subtitle"].text()
     assert "4" in step, f"the page does not claim the four-step flow: {step!r}"
 
-    # THE FOUR SEGMENTS ARE DRAWN, and the flow walks presence → mic → verify
-    # → done (R4's order). The step indicator fills as the ladder advances.
+    # THE FOUR SEGMENTS ARE DRAWN, and the flow walks key → presence → mic
+    # → done (board 20's ruling on the artboard's own step line). The step
+    # indicator fills as the ladder advances.
     for index in range(4):
         assert f"cn_step:{index}" in panel._labels
     flow = Onboarding.start()
     assert flow.total == 4
-    assert list(STEPS) == ["presence", "mic", "verify", "done"]
+    assert list(STEPS) == ["key", "presence", "mic", "done"]
+    # THE KEY STEP'S FIELD EXISTS AND IS MASKED — a secret on screen in the
+    # clear is the failure the setup screen already fixed.
+    key_field = panel._inputs["cn_key"]
+    assert key_field.echoMode() == 2  # QLineEdit.EchoMode.Password, numeric: the stub returns an int
 
     # AND THE STEP LINE IS FORMATTED FROM THE FLOW'S PROGRESS, not a literal:
     # it reports the current step against the ladder's total.
@@ -860,14 +847,15 @@ def test_board_7_onboarding_walk_records_each_step(panel_module):
     from core.onboarding import Onboarding
 
     flow = Onboarding.start()
+    # key: stored (the text went through save_api_keys in the adapter),
+    # advances to presence.
+    flow = flow.answer(True)
+    assert flow.current == "presence"
     # presence: a mode, advances to mic.
     flow = flow.answer("focus")
     assert flow.current == "mic"
-    # mic: consent, advances to verify.
+    # mic: consent, advances to done.
     flow = flow.answer(True)
-    assert flow.current == "verify"
-    # verify: optional, skipped, advances to done.
-    flow = flow.answer(False)
     assert flow.current == "done"
     assert flow.presence_mode == "focus"
     # the summary names what was chosen, honestly.
@@ -1210,7 +1198,8 @@ def test_routine_store_unavailable_is_not_reported_as_empty(panel_module, monkey
     panel = tray_panel.TrayPanel({})
     assert panel.open() and panel.set_page('routines')
     assert panel._labels['rt_name:0'].text() == 'Rutinitas tidak tersedia'
-    assert 'Tidak diketahui' in panel._labels['subtitle'].text()
+    # Board 11's own unknown line: an unreadable store is not counted.
+    assert 'tidak diketahui' in panel._labels['subtitle'].text().lower()
     assert not panel._buttons['rt_toggle:0'].isVisible()
     assert not panel._buttons['rt_delete:0'].isVisible()
 

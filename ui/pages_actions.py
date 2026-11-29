@@ -59,21 +59,6 @@ def memory_forget(shell: "AmbientShell") -> bool:
 from ui.pages_memory_actions import memory_add, memory_clear  # noqa: F401  (R13 split)
 
 
-def routines_pause(shell: "AmbientShell") -> bool:
-    """Board 11's pause, through the engine's own persisted flag."""
-    from actions import proactive
-    from ui import pages_people
-
-    wanted = not pages_people.suggestion_paused()
-    try:
-        proactive._write_paused(wanted)
-    except OSError as e:
-        _say(shell, f"Jeda saran tidak bisa disimpan — {e}")
-        return False
-    _say(shell, "Saran dijeda." if wanted else "Saran dilanjutkan.")
-    return True
-
-
 def _clipboard_set(shell, text, done, fail) -> bool:
     """Write `text` to the clipboard, reporting the result either way."""
     try:
@@ -197,12 +182,32 @@ def _finish_onboarding(shell, flow, message: str) -> None:
 def onboard_next(shell: "AmbientShell") -> bool:
     """Board 7: advance the onboarding ladder to the next step."""
     from actions.onboarding import answer_step
-    from core.onboarding import DONE, MIC, PRESENCE, VERIFY
+    from core.onboarding import DONE, KEY, MIC, PRESENCE
 
     panel, flow = _onboarding_state(shell)
     if flow is None:
         return False
     step = flow.current
+    if step == KEY:
+        # THE ARTBOARD'S FIRST STEP. The text goes straight through
+        # `save_api_keys`; the flow records THAT a key was stored, never the
+        # secret. An empty field with a key on file means "keep it".
+        field = panel._inputs.get("cn_key") if panel else None
+        text = str(field.text() or "").strip() if field else ""
+        if not text:
+            from memory.config_manager import load_api_keys
+            if (load_api_keys() or {}).get("gemini_api_key"):
+                _finish_onboarding(shell, flow.answer(True), "")
+                return True
+            _say(shell, _t("ui.page.consent.key.missing"))
+            return False
+        from memory.config_manager import save_api_keys
+        if not save_api_keys(text):
+            _say(shell, _t("ui.page.consent.key.unsaved"))
+            return False
+        field.clear()
+        _finish_onboarding(shell, flow.answer(True), "")
+        return True
     if step == PRESENCE:
         picked = getattr(panel, "_onboarding_picked", None) if panel else None
         if not picked:  # never record a default the user did not choose
@@ -216,22 +221,9 @@ def onboard_next(shell: "AmbientShell") -> bool:
         _finish_onboarding(shell, flow.answer(str(picked)), "")
         return True
     if step == MIC:
-        # The stored consent flag is not enforced by the audio runtime and is
-        # not an OS permission. This informational step must not write it.
+        # Informational only: the flag is not an OS permission; nothing written.
         _finish_onboarding(shell, flow.answer(False), "")
         return True
-    if step == VERIFY:
-        # The verification surface (R18) is not built yet: a "verify now"
-        # cannot complete, so the step stays open and says so. The skip path
-        # is the honest way past an optional step that does not exist yet.
-        checked = panel._buttons.get("cn_toggle") if panel else None
-        decision = bool(checked and checked.isChecked())
-        new_flow, ok = answer_step(flow, decision)
-        if ok:
-            _finish_onboarding(shell, new_flow, "")
-        else:
-            _say(shell, _t("ui.page.consent.verify.unavailable"))
-        return ok
     if step == DONE:
         new_flow, ok = answer_step(flow, "finish")
         if ok:
@@ -244,10 +236,8 @@ def onboard_next(shell: "AmbientShell") -> bool:
 def _enter_desktop_after_onboarding(shell: "AmbientShell") -> None:
     """R4: the summary's last act is entering the desktop, not closing the panel.
 
-    The onboarding is a gate, not the product: after the user confirms the
-    summary, the workspace opens so the first thing they see is the app they
-    just set up. A failure to open is reported, never raised — the flow itself
-    already recorded everything that was decided.
+    The onboarding is a gate, not the product; a failed open is reported,
+    never raised — the flow already recorded everything that was decided.
     """
     try:
         from ui.design_workspace import open_workspace
@@ -259,11 +249,20 @@ def _enter_desktop_after_onboarding(shell: "AmbientShell") -> None:
 
 
 def onboard_back(shell: "AmbientShell") -> bool:
-    """Board 7: go back to the previous step, or skip the microphone step."""
-    from core.onboarding import Onboarding
+    """Board 7: back one step — or, on the FIRST step, skip it (the artboard's
+    "Lewati": a skipped key step is recorded as skipped, never as done)."""
+    from core.onboarding import KEY, Onboarding
 
     panel, flow = _onboarding_state(shell)
-    if flow is None or flow.current_index <= 0:
+    if flow is None:
+        return False
+    if flow.current_index <= 0:
+        if flow.current == KEY:
+            field = panel._inputs.get("cn_key") if panel else None
+            if field is not None:
+                field.clear()
+            _finish_onboarding(shell, flow.answer(False), "")
+            return True
         return False
     new_flow = Onboarding(flow._done, flow._skipped, flow.presence_mode,
                           max(0, flow.current_index - 1))  # back, recorded nothing
@@ -273,7 +272,7 @@ def onboard_back(shell: "AmbientShell") -> bool:
 
 def onboard_toggle(shell: "AmbientShell") -> bool:
     """Board 7: the presence-mode selector on the presence step."""
-    from core.onboarding import PRESENCE, VERIFY
+    from core.onboarding import PRESENCE
 
     panel, flow = _onboarding_state(shell)
     if flow is None:
@@ -286,16 +285,6 @@ def onboard_toggle(shell: "AmbientShell") -> bool:
         panel._onboarding_picked = picked
         panel._labels["cn_ack"].setText(_t("ui.page.consent.presence.selected",
                                            mode=_t(f"ui.page.consent.presence.{picked}")))
-        return True
-    if flow.current == VERIFY:
-        # The optional verify step's toggle mirrors the attempt/skip choice;
-        # the surface is not built yet, so the readout says what choosing it
-        # would attempt rather than claiming a verification.
-        button = panel._buttons.get("cn_toggle")
-        checked = bool(button and button.isChecked())
-        panel._labels["cn_ack"].setText(
-            _t("ui.page.consent.verify.attempt") if checked
-            else _t("ui.page.consent.verify.skip"))
         return True
     return False
 
@@ -381,11 +370,12 @@ def voice_auth_enroll(shell: "AmbientShell") -> bool:
 
 
 def routine_create(shell: "AmbientShell") -> bool:
-    """Save a routine from a short schedule phrase and a non-empty command.
+    """Save a routine from the builder's ONE phrase line.
 
-    The schedule is parsed with the same `parse_schedule` the desktop builder
-    uses (R14): a phrase that cannot be read is refused, not guessed. The
-    composed schedule and command are the one shape written to the store.
+    The line is "schedule, command" — the first comma separates them, which is
+    the shape the artboard's placeholder teaches and the live preview already
+    parsed. The schedule half goes through the same `parse_schedule` the preview
+    draws (R14): a phrase that cannot be read is refused, not guessed.
     """
     from uuid import uuid4
     from core.routines import Routine, parse_schedule_or_raise
@@ -394,24 +384,26 @@ def routine_create(shell: "AmbientShell") -> bool:
     panel = getattr(shell, "_panel", None)
     if panel is None:
         return False
-    time_field = panel._inputs.get("rt_builder_edit")
-    command_field = panel._inputs.get("rt_builder_command")
-    if time_field is None or command_field is None:
+    edit = panel._inputs.get("rt_builder_edit")
+    if edit is None:
         return False
     def report(key):
         message = _t(key)
         panel._labels["rt_builder_status"].setText(message)
         _say(shell, message)
 
-    schedule_text = str(time_field.text() or "").strip()
-    command = str(command_field.text() or "").strip()
+    phrase = str(edit.text() or "").strip()
+    schedule_text, _, payload = phrase.partition(",")
+    schedule_text = schedule_text.strip()
+    command = payload.strip()
+    if not command:
+        report("ui.page.routines.preview_needs_command" if not schedule_text
+               else "ui.page.routines.command_required")
+        return False
     try:
         schedule = parse_schedule_or_raise(schedule_text)
     except ValueError:
         report("ui.page.routines.invalid_schedule")
-        return False
-    if not command:
-        report("ui.page.routines.command_required")
         return False
     routine = Routine(id=uuid4().hex, name=command[:60],
                       schedule=schedule, payload=command, enabled=True)
@@ -429,8 +421,7 @@ def routine_create(shell: "AmbientShell") -> bool:
         panel._routine_page = index // 3
     except Exception as exc:  # the write succeeded; do not claim it failed
         _say(shell, f"Routine list refresh: {type(exc).__name__}")
-    time_field.clear()
-    command_field.clear()
+    edit.clear()
     panel.refresh()
     report("ui.page.routines.created")
     return True

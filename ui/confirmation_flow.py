@@ -13,8 +13,13 @@ def show(shell, token, title, detail):
         shell._show_confirm_now(token, title, detail)
         if shell._confirm_token != token:
             return
-        # A reused banner must not keep the previous confirmation focused.
+        # Board 20: the gate's SHAPE is the parked request's own risk level —
+        # risky draws the two-stage red dialog; medium keeps the amber one.
+        # Read from core/confirm here, never guessed inside the banner.
         banner = shell._confirm_banner
+        banner.set_level(confirm.pending_level() or "medium")
+        banner.set_token(token)
+        # A reused banner must not keep the previous confirmation focused.
         banner._cancel_button.setFocus()
         from PyQt6.QtCore import QTimer
         QTimer.singleShot(0, lambda: banner._cancel_button.setFocus()

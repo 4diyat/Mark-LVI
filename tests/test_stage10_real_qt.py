@@ -66,16 +66,23 @@ release.set(); wait(); assert 'not saved' in p.status.text() and panel.theme == 
 # Tray header rolls back optimistic changes when persistence explicitly fails.
 assert panel.press_theme() == 'light' and panel.theme == 'light'
 config_manager.set_config_values = original
-# The onboarding ladder (R4) leads with the presence choice, then the mic.
-# The mic step is informational: it never writes the unenforced consent flag.
+# The onboarding ladder (board 20) leads with the API key, then presence,
+# then the informational mic step — which never writes the unenforced flag.
 assert panel.set_page('consent'); panel._onboarding = None
 panel._onboarding_picked = 'active'
+# Key step: an empty field with no key on file is refused, never recorded as
+# stored; skipping records the step skipped and moves on honestly.
+assert pages_actions.onboard_next(shell) is False; app.processEvents()
+assert panel._onboarding.current == 'key'
+assert pages_actions.onboard_back(shell); app.processEvents()
+assert panel._onboarding.current == 'presence'
+assert panel._onboarding.is_skipped('key')
 assert pages_actions.onboard_next(shell); app.processEvents()
 assert panel._onboarding.current == 'mic'
 assert not panel._buttons['cn_toggle'].isVisible()
 assert 'unknown' in panel._labels['cn_when'].text().lower()
 assert pages_actions.onboard_next(shell)
-assert panel._onboarding.current == 'verify'
+assert panel._onboarding.current == 'done'
 assert 'microphone_consent' not in config_manager.load_api_keys()
 panel.close(); d.close(); home.close()
 '''

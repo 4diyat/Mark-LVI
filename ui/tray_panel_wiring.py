@@ -494,7 +494,6 @@ def actions_for(shell: "AmbientShell") -> dict:
         "memory_forget": lambda: pages_actions.memory_forget(shell),
         "memory_add": lambda: pages_actions.memory_add(shell),
         "memory_clear": lambda: pages_actions.memory_clear(shell),
-        "routines_pause": lambda: pages_actions.routines_pause(shell),
         "routine_create": lambda: pages_actions.routine_create(shell),
         "routine_toggle": lambda rid, on: pages_actions.routine_toggle(shell, rid, on),
         "routine_delete": lambda rid: pages_actions.routine_delete(shell, rid),

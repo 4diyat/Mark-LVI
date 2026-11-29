@@ -115,9 +115,12 @@ app.processEvents()
 assert panel._labels['history:0'].text() == '<b>newest</b>'
 assert panel._labels['history:0'].textFormat() == Qt.TextFormat.PlainText
 QTest.mouseClick(panel._buttons['history_next'], Qt.MouseButton.LeftButton)
-assert panel._labels['history:0'].text() == 'item 2'
-assert panel._labels['history_page'].text() == 'Page 2 / 2 · 7 undo entries'
+# Board 13: two undo cards per page — 7 entries make 4 pages, page 2 opens
+# with 'item 4', and the undo button exists only on page 1's first row.
+assert panel._labels['history:0'].text() == 'item 4'
+assert panel._labels['history_page'].text() == 'Page 2 / 4 · 7 undo entries'
 assert not panel._buttons['undo:0'].isVisible()
+QTest.mouseClick(panel._buttons['history_prev'], Qt.MouseButton.LeftButton)
 QTest.mouseClick(panel._buttons['history_prev'], Qt.MouseButton.LeftButton)
 QTest.mouseClick(panel._buttons['undo:0'], Qt.MouseButton.LeftButton)
 assert started.wait(1) and panel._history_busy

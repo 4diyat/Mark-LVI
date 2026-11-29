@@ -295,7 +295,7 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
             # store write reached by a click, and each has a test of its own
             # below; this set is what proves the panel's buttons have somewhere
             # to land at all.
-                "memory_forget", "memory_add", "memory_clear", "open_workspace", "routines_pause",
+                "memory_forget", "memory_add", "memory_clear", "open_workspace",
                 "routine_create", "routine_toggle", "routine_delete",
                 "tools_copy",
                 "tools_clear", "tools_safe", "tools_layout", "plugin_toggle", "plugins_list", "plugins_reload", "consent",
@@ -335,7 +335,8 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            # prefixes — this set is what makes a NEW control
                            # fail here until someone says what it does
                            "mem_add", "mem_clear", "mem_open", "m1_back",
-                           "m1_forget", "m1_export", "rt_pause", "tl_clear", "tl_copy",
+                           "m1_forget", "m1_export", "rt_new", "rt_builder_save", "rt_builder_cancel",
+                           "tl_clear", "tl_copy",
                            "tl_snap_thumb",
                            "cn_toggle", "hp_dictate_tools",
                            "tl_safe", "cn_allow", "cn_deny", "ac_lang",

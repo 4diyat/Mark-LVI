@@ -128,8 +128,12 @@ def check(tool: str, run: Callable[[], Any], args: Mapping | None = None,
         label = "Parameter" if i18n.active_locale() == "id" else "Parameters"
         detail = (confirm_detail or _default_detail(risk)) + f"\n{label}: {parameters}"
         with confirm.guard_requests(denied):
+            # The LEVEL rides with the request: board 20's two-stage gate is
+            # the shape a RISKY request asks for, and the UI reads it from the
+            # parked request rather than guessing.
             message = confirm.request(key=name, title=title, detail=detail,
-                                      run=lambda: _run_and_audit(name, risk.level, run))
+                                      run=lambda: _run_and_audit(name, risk.level, run),
+                                      level=risk.level)
         if message.startswith('[CONFIRMATION_PENDING]'):
             _audit(name, risk.level, AWAITING, title)
         else:
