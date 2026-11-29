@@ -102,6 +102,13 @@ class AppearancePage(QWidget):
                 self.status.setText(tr('Tema tersimpan; panel tidak dapat diperbarui.', 'Theme saved; tray panel could not be updated.'))
                 return
         self.status.setText(tr('Tema panel tersimpan.', 'Tray theme saved.'))
+        # R21: keep the workspace sheet in step with the saved contrast state.
+        ws = getattr(self.shell, '_desktop_workspace', None)
+        if ws is not None:
+            try:
+                ws.apply_contrast(high)
+            except Exception:  # noqa: BLE001
+                print('[JARVIS] Workspace contrast not updated')
 
     def open_panel(self):
         from ui.tray_panel_wiring import open_panel

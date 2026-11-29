@@ -219,6 +219,12 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
                 self._paint(self._snapshot)
             except Exception as e:                   # noqa: BLE001
                 self._note(f"could not paint the snapshot — {type(e).__name__}: {e}")
+        # R20: names track the painted text; the tab order follows the page.
+        if self._window is not None:
+            try:
+                from ui import tray_keyboard; tray_keyboard.attach(self)
+            except Exception as e:                   # noqa: BLE001
+                self._note(f"keyboard nav — {type(e).__name__}: {e}")
         return self._snapshot
 
     def toggle(self, point=None) -> bool:
@@ -576,15 +582,8 @@ class TrayPanel(PanelNavigationMixin, PanelSearchMixin):
         apply_style(self)
 
     def _on_key(self, event) -> None:
-        """Esc closes. The pages are buttons, not keys."""
-        from PyQt6.QtCore import Qt
-
-        try:
-            if event.key() == Qt.Key.Key_Escape:
-                self.close()
-                event.accept()
-        except Exception as e:                       # noqa: BLE001
-            self._note(f"key not handled — {type(e).__name__}: {e}")
+        """Enter activates the focused control; Esc closes (R20)."""
+        from ui import tray_keyboard; tray_keyboard.handle_key(self, event)
 
 def _placed(parent, cls, x: int, y: int, w: int, h: int, text: str):
     """One positioned label with text. `setGeometry` + `setText`, twice."""
