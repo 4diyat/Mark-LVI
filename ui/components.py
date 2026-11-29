@@ -233,7 +233,7 @@ def desktop_frame(widget, *, head, body, actions=None):
     screen-free for headless tests.
     """
     from PyQt6.QtCore import Qt
-    from PyQt6.QtWidgets import QFrame, QScrollArea, QVBoxLayout
+    from PyQt6.QtWidgets import QFrame, QScrollArea, QVBoxLayout, QWidget
 
     widget.setObjectName('desktopPage')
     root = QVBoxLayout(widget)
