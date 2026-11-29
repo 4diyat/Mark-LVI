@@ -1,9 +1,9 @@
 """Security overview backed by policy and audit data, without fake permissions."""
 import threading
 
-from PyQt6.QtCore import QSize, Qt, QTimer
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import (QBoxLayout, QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout,
-                             QLabel, QMessageBox, QProgressBar, QPushButton, QScrollArea, QVBoxLayout,
+                             QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout,
                              QWidget)
 
 from ui.hud_icons import icon

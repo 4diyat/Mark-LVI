@@ -261,28 +261,16 @@ class AmbientShell:
     # ── status ──────────────────────────────────────────────────────────────
 
     def set_state(self, state: str) -> None:
-        """One word, mirrored onto every surface that shows it.
+        """One word, mirrored onto every surface that shows it, each guarded:
+        the orb raising because it has no paint device is exactly the case
+        where the TOOLTIP is the only readout left.
 
-        Independent per surface, and that is not defensive habit: the orb
-        raising because it has no paint device is exactly the case where the
-        TOOLTIP is the only readout left. Updating the tray first and then the
-        orb, unguarded, would lose the tooltip in the one situation it matters.
-
-        ON THE QT THREAD, ALWAYS — and this docstring used to claim otherwise.
-            `main.py` calls this from the asyncio runner thread: 17 call sites,
-            including the microphone recovery loop every two seconds. It said
-            "the ones that touch a widget hand off to Qt themselves", and called
-            `QWidget` and the orb's `_repaint()` straight from that thread.
-
-            Qt has one event dispatcher and it is not re-entrant across
-            threads: touching a widget from a foreign thread is undefined
-            behaviour, and on Windows it presents as a UI that is painted and
-            will not answer, because the dispatcher's lock is held by a thread
-            that is not pumping. That is the reported symptom, exactly.
-
-            So the work is marshalled and the caller returns immediately. A
-            caller on the Qt thread would deadlock waiting for itself, so that
-            case runs inline — `ui/qt_thread.py` is where that rule lives.
+        ON THE QT THREAD, ALWAYS — `main.py` calls this from the asyncio
+        runner thread, and Qt's event dispatcher is not re-entrant across
+        threads: a widget touched from a foreign thread presents as painted
+        but unanswering. The work is marshalled and the caller returns; a Qt
+        thread caller runs inline instead of deadlocking on itself
+        (`ui/qt_thread.py` is where that rule lives).
         """
         word = str(state or "").strip().upper() or "INITIALISING"
         with self._state_lock:
@@ -354,26 +342,39 @@ class AmbientShell:
     # ── the surfaces main.py drives ─────────────────────────────────────────
 
     def write_log(self, text: str) -> None:
-        """The activity line. Thread-safe, and never a reason to fail.
-
-        `main.py` calls this 48 times and from every thread it has. The window
-        used to relay it through a signal to a chat log; with no chat log the
-        line goes where it can still be read: stdout, which main.py's own log
-        file captures.
-        """
+        """The activity line. Thread-safe, and never a reason to fail: with no
+        chat log it goes where it can still be read — stdout, which main.py's
+        log file captures."""
         line = str(text or "")
         print(f"[JARVIS] {line}", flush=True)
 
-        # BOARD 6 IS FED FROM HERE, and from nowhere else. Every sentence the
-        # user says and every sentence the assistant answers already arrives
-        # at this one method with a `You: ` or `<name>: ` prefix — adding a
-        # second call site in `main.py` would mean two paths to keep in step,
-        # and the one that drifted would be the one on the full-screen surface.
-        #
-        # MARSHALLED, because this is called from the audio thread, the runner
-        # thread and the process reader. The exchange above only sets fields;
-        # everything below reaches a widget, so it goes through the one door.
+        # BOARD 6 IS FED FROM HERE, and from nowhere else: every sentence the
+        # user says and every answer arrives at this one method, and it is
+        # MARSHALLED because the audio, runner and process-reader threads all
+        # call it while everything below reaches a widget.
         run_on_qt_thread(self._ui_thread_id, lambda: self._show_exchange(line))
+
+    def show_visual_content(self, data) -> dict:
+        """Board 23: a visualize_data result gets the ambient card. The plugin
+        already validated the payload, but a boundary re-checks: the message
+        returned here is decided BEFORE the marshal, so a chart is claimed
+        only when valid data was actually handed to the Qt thread."""
+        try:
+            from ui import visual_card
+            snapshot = visual_card.prepare(data)
+        except Exception:                          # noqa: BLE001 — no Qt surface
+            return {"message": "Interactive visual content requires the JARVIS "
+                               "desktop. No chart was opened."}
+        if snapshot is None:
+            return {"message": "Cannot display a chart: the payload failed "
+                               "validation. No chart was opened."}
+        surface = getattr(self, "_main_surface", None)
+        if surface is None or not hasattr(surface, "visual_title"):
+            return {"message": "Interactive visual content requires the JARVIS "
+                               "desktop. No chart was opened."}
+        run_on_qt_thread(self._ui_thread_id,
+                         lambda: visual_card.show(surface, snapshot))
+        return {"message": "The chart is shown on the desktop."}
 
     def _show_exchange(self, line: str) -> None:
         """The board-6 half of `write_log`. Qt thread only."""
@@ -581,12 +582,8 @@ def _note(text: str) -> None:
 
 
 def _note_once(key: str, text: str) -> None:
-    """The same, but once per process.
-
-    Some of these are called per camera start or per frame. A capability that
-    is simply not there should be said once, not 20 times a second — which is
-    the difference between a note and noise.
-    """
+    """The same, but once per process: a missing capability is said once,
+    not 20 times a second — the difference between a note and noise."""
     with _seen_lock:
         if key in _seen:
             return

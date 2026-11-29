@@ -9,7 +9,6 @@ from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox
 from ui.hud_icons import icon
 from ui.hud_pages import heading, tr
 from ui.qt_thread import run_on_qt_thread
-from ui.tray_panel_model import _t
 
 
 def schedule_text(schedule):

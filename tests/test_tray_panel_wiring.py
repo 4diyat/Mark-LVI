@@ -341,8 +341,9 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            "cn_toggle", "hp_dictate_tools",
                            "tl_safe", "cn_allow", "cn_deny", "ac_lang",
                            "ac_motion", "ac_scale", "pl_toggle", "pl_reload", "pl_prev", "pl_next", "in_pick",
-                           # board 15's gesture "ubah" cells, by prefix
-                           "ac_gest_edit",
+                           # board 15's gesture "ubah" cells, by prefix; board
+                           # 22's gesture map adds its own "Ganti aksi" cells
+                           "ac_gest_edit", "gs_edit",
                            "more", "more_back", "more_workspace",
                            # board 14's voice-verification controls, by the
                            # object names the security page gives them

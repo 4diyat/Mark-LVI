@@ -26,7 +26,7 @@ from ui.page_registry import PAGE_KEYS
 # Board pages that are DISPLAY-ONLY: they render facts and state their own
 # nature; they have no action to wire, and drawing one would be a dead control.
 # The test asserts they draw NO buttons, so they cannot quietly grow a fake one.
-READ_ONLY_DISPLAY_PAGES = frozenset({"gestures", "brand"})
+READ_ONLY_DISPLAY_PAGES = frozenset({"brand"})
 
 
 @pytest.fixture()

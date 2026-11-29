@@ -38,9 +38,12 @@ QTest.mouseClick(standard, Qt.MouseButton.LeftButton)
 assert not panel.high_contrast and standard.isChecked() and not high.isChecked()
 assert not panel._buttons['ac_scale'].isEnabled()
 assert not panel._buttons['ac_motion'].isEnabled()
-for i in range(3):
-    assert not panel._buttons[f'ac_gest_edit:{i}'].isEnabled()
-    assert panel._labels[f'ac_gest_act:{i}'].text() == 'Not available'
+# Board 22 made rebinding real: the cells read the stored bindings and the
+# buttons walk the cycle, so the honest "Not available" is gone from them.
+for i, slot in enumerate(('open_palm', 'pinch', 'fist')):
+    edit = panel._buttons[f'ac_gest_edit:{i}']
+    assert edit.isEnabled() and edit.text() == 'Change action'
+    assert panel._labels[f'ac_gest_act:{i}'].text()
 assert 'not available' in panel._labels['ac_size_note'].text().lower()
 assert 'not available' in panel._labels['ac_motion_note'].text().lower()
 QTest.mouseClick(panel._buttons['ac_lang:id'], Qt.MouseButton.LeftButton)

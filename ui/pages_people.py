@@ -18,9 +18,9 @@ WHY THE DATA FUNCTIONS ARE SEPARATE FROM THE BUILDERS
 """
 from __future__ import annotations
 
-from ui.tray_pages import GEOMETRY, _at
+from ui.tray_pages import _at
 
-from ui.page_kit import MARGIN, at, text_box
+from ui.page_kit import at, text_box
 
 
 def _safe(call, default):
@@ -383,24 +383,58 @@ def build_tools(panel, page) -> None:
         panel._buttons[f"tl_quick:{key}"] = button
 
 
-def build_gestures(panel, page) -> None:
-    """Board 19: six gestures, drawn and not clickable — the page says so."""
-    from PyQt6.QtWidgets import QLabel
+# Board 22's three cards, in the artboard's top-to-bottom order, mapped to the
+# i18n name keys the page already carries. The slots themselves live in
+# `core.gesture_binding.GESTURES` — the page draws what that policy allows.
+BOARD22_GESTURES = (
+    ("open_palm", "ui.page.gestures.g1", "hand"),
+    ("pinch", "ui.page.gestures.g3", "pointer"),
+    ("fist", "ui.page.gestures.g4", "hand-fist"),
+)
 
+
+def board22_gestures() -> tuple:
+    """The three bindable cards: (gesture slot, name key, icon)."""
+    return BOARD22_GESTURES
+
+
+def build_gestures(panel, page) -> None:
+    """Board 22's gesture map: three bindable cards over the real store.
+
+    THE ARTBOARD DRAWS A CONTROL, SO THE CONTROL IS REAL. Each card carries an
+    action chip bound to `core.gesture_binding`'s stored binding and a
+    "Ganti aksi" button that walks the policy's action cycle and persists
+    through `memory.config_manager`. What stays honest is the LIMIT: the
+    controllers that run gestures still follow the built-in map until they
+    consume this table, and `gs_absent` says exactly that in place of the
+    old "hanya gambar" sentence.
+    """
+    from PyQt6.QtWidgets import QLabel, QPushButton
 
     page.hide()
     panel._pages["gestures"] = page
-    g = GEOMETRY
-    for index, (name_key, note_key) in enumerate(gesture_rows()):
-        column, row = index % 2, index // 2
-        x = MARGIN + column * 208
-        y = 92 + row * 96
-        panel._labels[f"gs_name:{index}"] = _at(page, QLabel, x, y, 190, 20, "")
-        panel._labels[f"gs_note:{index}"] = _at(page, QLabel, x, y + 22, 190, 18, "")
-        panel._labels[f"gs_name:{index}"]._key = name_key
-        panel._labels[f"gs_note:{index}"]._key = note_key
-    panel._labels["gs_absent"] = at(page, QLabel, g["gs_absent"], "")
-    panel._labels["gs_note"] = at(page, QLabel, g["gs_note"], "")
+    for index, (_slot, _name_key, _icon) in enumerate(board22_gestures()):
+        y = 96 + index * 66
+        panel._labels[f"gs_card:{index}"] = _at(page, QLabel, 24, y, 412, 56, "")
+        panel._labels[f"gs_icon:{index}"] = _at(page, QLabel, 36, y + 11, 34, 34, "")
+        panel._labels[f"gs_name:{index}"] = _at(page, QLabel, 82, y + 8, 170, 20, "")
+        panel._labels[f"gs_aksi:{index}"] = _at(page, QLabel, 82, y + 30, 40, 18, "")
+        panel._labels[f"gs_chip:{index}"] = _at(page, QLabel, 122, y + 28, 150, 22, "")
+        edit = QPushButton("", page)
+        edit.setGeometry(318, y + 15, 104, 26)
+        edit.setObjectName(f"gs_edit:{index}")
+        edit.clicked.connect(lambda _checked=False, i=index:
+                             panel._call("gesture_rebind", i))
+        panel._buttons[f"gs_edit:{index}"] = edit
+
+    panel._labels["gs_action_header"] = at(
+        page, QLabel, text_box(24, 308, 10, width=240), "")
+    for chip in range(6):
+        column, row = chip % 3, chip // 3
+        panel._labels[f"gs_action:{chip}"] = _at(
+            page, QLabel, 24 + column * 140, 328 + row * 32, 130, 26, "")
+    panel._labels["gs_absent"] = at(page, QLabel, text_box(24, 400, 10.5, width=412), "")
+    panel._labels["gs_note"] = at(page, QLabel, text_box(24, 452, 10.5, width=412), "")
 
 
 def build_consent(panel, page) -> None:

@@ -23,8 +23,8 @@ THE GROUP COLUMN IS THE SOURCE OF TRUTH
 from __future__ import annotations
 
 from ui.components import scroll_list
-from ui.page_kit import BODY_TOP, CARD_H, MARGIN, ROW_PITCH, at
-from ui.page_registry import GROUPS, PAGE_BOARD, PAGE_LABEL, group_pages
+from ui.page_kit import MARGIN, at
+from ui.page_registry import GROUPS, group_pages
 from ui.tray_pages import GEOMETRY, _at
 
 # Three group segments across the 412 px content width: 3 * 132 + 2 * 8 = 412.
@@ -48,7 +48,6 @@ def _segment_rect(index: int) -> tuple[int, int, int, int]:
 
 def build_more(panel, page) -> None:
     """The page that lists the pages, grouped."""
-    from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QLabel, QPushButton
 
     page.hide()
