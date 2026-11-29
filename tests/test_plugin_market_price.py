@@ -342,15 +342,20 @@ def test_the_manifest_matches_and_declares_network():
     assert manifest.permissions == ("network",)
 
 
-def test_the_network_is_in_the_helper_so_the_manifest_warns_rather_than_lies():
-    """`market_price.py` itself contains no import of urllib — the request lives
-    in `_market.py`. The manifest declares `network` because the plugin DOES use
-    it, and the checker reports the mismatch as a WARNING ("declares network
-    that the scan did not see"), not as a problem. This test pins that
-    distinction: honest over-declaration must not be a load failure."""
+def test_the_network_is_in_the_helper_and_the_scan_follows_it():
+    """`market_price.py` itself imports no urllib — the request lives in the
+    `_market.py` helper it imports. The manifest declares `network` because the
+    plugin DOES use it, and the checker's scan follows the plugin's own local
+    helper, so it sees the network and the manifest is consistent: no warning,
+    and still not a load failure. This pins that a thin wrapper over a helper
+    is read as doing the helper's work, so an honest declaration is not flagged
+    as an unverifiable one."""
     manifest = pm.verify(ROOT / "plugins" / "market_price.py", "market_price")
     assert manifest.ok
-    assert any("network" in w for w in manifest.warnings)
+    assert manifest.warnings == []
+    # The scan reaches the helper, so the declared network is seen.
+    assert "network" in pm.implied_permissions(ROOT / "plugins" / "market_price.py")
+    # And the helper itself does carry the request.
     implied = pm.implied_permissions(ROOT / "plugins" / "_market.py")
     assert "network" in implied
 

@@ -242,7 +242,11 @@ def test_the_plugin_never_touches_memory_or_the_network():
     source = (ROOT / "plugins" / "quick_notes.py").read_text(encoding="utf-8")
     assert "import requests" not in source
     tree_imports = pm.implied_permissions(ROOT / "plugins" / "quick_notes.py")
-    assert tree_imports == set()
+    # The scan follows the plugin's local `_notes` helper, so it sees the
+    # file work the plugin does through it — but nothing networked and no
+    # memory access, which is the promise this test pins.
+    assert "network" not in tree_imports
+    assert tree_imports == {"files"}
 
 
 def test_complete_keeps_todo_if_archive_write_fails(sandbox, monkeypatch):

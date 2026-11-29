@@ -26,7 +26,7 @@ def test_editor_only_opens_the_desktop_and_does_not_run(monkeypatch):
 
 
 def test_plugin_manifests_and_default_consent(isolated_config):
-    for name, permissions in (("code_editor", {"files", "shell"}),):
+    for name, permissions in (("code_editor", {"files"}),):
         path = ROOT / "plugins" / f"{name}.py"
         result = verify_manifest(path)
         assert result.ok, result.problems
