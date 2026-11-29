@@ -415,6 +415,37 @@ class _Object:
     def setPlaceholderText(self, text):
         self._placeholder_text = text
 
+    # Accessible names are STATE, because R20's whole point is that every
+    # control announces itself to a screen reader. A stub that swallowed the
+    # call would let a panel ship without a single accessible name and still
+    # "pass" a test that only checked it did not raise — the same shape of
+    # fake-agrees-with-the-bug this file exists to catch.
+    def setAccessibleName(self, name):
+        self._accessible_name = str(name)
+
+    def accessibleName(self):
+        return str(self.__dict__.get("_accessible_name", ""))
+
+    # Tooltips are STATE. R20 gives icon-only controls (the theme switch) an
+    # accessible name from their tooltip; a stub that swallowed `setToolTip`
+    # would make that name fall back to the key and a test could not tell a
+    # named control from an unnamed one.
+    def setToolTip(self, text):
+        self._tooltip = str(text)
+
+    def toolTip(self):
+        return str(self.__dict__.get("_tooltip", ""))
+
+    # Tab order is STATE on the window. R20 declares the order with the pure
+    # `core.keyboard_nav` policy and applies it with `setTabOrder`; storing
+    # the sequence is what lets a test assert the ORDER the panel declared,
+    # not merely that the call was made.
+    def setTabOrder(self, first):
+        self._tab_order = first
+
+    def tabOrder(self):
+        return self.__dict__.get("_tab_order", None)
+
     # Echo mode is STATE, and the setup screen is why: a key field that is not
     # a password field shows the key to anyone looking at the desktop. A stub
     # that answered `echoMode` with a no-op lambda made that assertion pass for
@@ -449,6 +480,19 @@ class _Object:
 
     def isDefault(self):
         return bool(getattr(self, "_is_default", False))
+
+    def click(self):
+        """`QPushButton.click()` — programmatically press the button.
+
+        R20's Enter key activates the focused control by calling `click()`;
+        in real Qt that emits `clicked`. A stub that swallowed it would let a
+        keyboard test pass while Enter did nothing. Emitting the instance's
+        own `clicked` signal is exactly what Qt does, so a test can observe
+        the activation through the same path a mouse press would take.
+        """
+        clicked = self.__dict__.get("clicked")
+        if clicked is not None:
+            clicked.emit(False)
 
     def __getattr__(self, name):
         # A PRIVATE name is always real state, never a Qt convenience. Returning
@@ -1183,11 +1227,14 @@ def _install_qt() -> dict[str, types.ModuleType]:
     _anything(vars(mmw))
 
     pkg = types.ModuleType("PyQt6")
+    svg = types.ModuleType("PyQt6.QtSvg")
+    svg.QSvgRenderer = type("QSvgRenderer", (_Object,), {})
+
     pkg.__path__ = [str(ROOT / "ui")]          # not a real package; shapes only
     _anything(vars(pkg))
     return {"PyQt6.QtCore": core, "PyQt6.QtGui": gui, "PyQt6.QtWidgets": widgets,
             "PyQt6.QtMultimedia": mm, "PyQt6.QtMultimediaWidgets": mmw,
-            "PyQt6": pkg}
+            "PyQt6.QtSvg": svg, "PyQt6": pkg}
 
 
 def install_qt() -> dict[str, types.ModuleType]:

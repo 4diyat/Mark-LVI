@@ -64,6 +64,11 @@ def test_the_package_has_exactly_the_mockup_modules():
         "orb_paint.py", "shell.py", "theme.py", "toast_queue.py", "tray.py",
         "tray_pages.py", "tray_paint.py", "tray_panel.py",
         "tray_panel_model.py", "tray_panel_wiring.py", "tray_theme.py",
+        # R20's keyboard contract, split off `tray_panel` at the 600-line
+        # ceiling: the panel owns lifecycle, this owns accessible names, the
+        # declared tab order, and Enter/Esc. The pure traversal policy lives
+        # in `core.keyboard_nav`, not here.
+        "tray_keyboard.py",
         # Board 6: the voice overlay, split three ways for the same reason the
         # tray panel is — model (what is true), hand (what the camera said),
         # paint (every Qt call). The first draft was one 790-line file.
@@ -174,7 +179,7 @@ def test_the_package_has_exactly_the_mockup_modules():
         "pages_paint_util.py",
         # Clipboard page rendering and guarded session-only actions.
         "clipboard_view.py", "plugin_panel.py", "history_panel.py", "design_workspace.py", "main_surface.py",
-        "hud_metrics.py", "hud_orb.py", "hud_pages.py", "hud_icons.py", "hud_style.py", "desktop_navigation.py", "confirmation_flow.py", "command_delivery.py", "desktop_memory.py", "desktop_history.py", "desktop_security.py", "desktop_routines.py", "desktop_tools.py", "desktop_settings.py", "command_bar_delivery.py", "tray_command_delivery.py", "desktop_welcome.py", "desktop_appearance.py", "brand_art.py", "conversation_state.py", "desktop_confirm.py", "mic_guidance.py", "command_suggestions.py", "command_accessibility.py", "command_layout.py", "voice_mode_button.py", "voice_orb.py", "voice_gesture_controls.py", "voice_orb_art.py", "voice_preview.py",
+        "hud_metrics.py", "hud_orb.py", "hud_pages.py", "hud_icons.py", "hud_style.py", "desktop_navigation.py", "desktop_style.py", "confirmation_flow.py", "command_delivery.py", "desktop_memory.py", "desktop_history.py", "desktop_security.py", "desktop_routines.py", "desktop_tools.py", "desktop_settings.py", "command_bar_delivery.py", "tray_command_delivery.py", "desktop_welcome.py", "desktop_appearance.py", "brand_art.py", "conversation_state.py", "desktop_confirm.py", "mic_guidance.py", "command_suggestions.py", "command_accessibility.py", "command_layout.py", "voice_mode_button.py", "voice_orb.py", "voice_gesture_controls.py", "voice_orb_art.py", "voice_preview.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (
