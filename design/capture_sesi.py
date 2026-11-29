@@ -156,6 +156,26 @@ def main():
         finally:
             bar.close()
 
+    # THE REDESIGNED VOICE OVERLAY (stage 4): synthetic listening state —
+    # the transcript, the measured level and the handlers are stand-ins
+    # ONLY for the screenshot; the app's real session supplies the truth.
+    def capture_voice_mode(qt_app):
+        from ui.voice_overlay import VoiceOverlay
+
+        overlay = VoiceOverlay(on_close=lambda: None,
+                               on_pause=lambda: True,
+                               on_camera=lambda: None, state="listening")
+        if not overlay.start(active=False):
+            print("voice overlay tidak bisa dibangun:", overlay.error)
+            return
+        try:
+            overlay.set_transcript("Halo JARVIS, ringkas dokumen rapat kemarin")
+            overlay._audio_level = 0.4
+            pump(qt_app, 250)
+            grab(overlay._window, "voice-mode", manifest)
+        finally:
+            overlay.stop()
+
     def default_bar_rows():
         """Synthetic audit rows whose stamps are relative to the real clock."""
         import datetime as _dt
@@ -181,6 +201,7 @@ def main():
         try:
             capture(app, app_main._SHELL_FOR_CAPTURE, manifest)
             capture_command_bar(app)
+            capture_voice_mode(app)
         except Exception:                              # noqa: BLE001
             import traceback
             traceback.print_exc()

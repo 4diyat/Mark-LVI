@@ -106,6 +106,21 @@ def _paint(key: str, painter: QPainter, color: str) -> None:
         painter.drawLine(QPointF(3.4, 12.6), QPointF(11.6, 4.4))
         _path(painter, color, lambda p: p.addPolygon(QPolygonF([
             QPointF(2.2, 13.8), QPointF(3.4, 12.6), QPointF(2.0, 12.2)])))
+    elif key == "pause":                      # two bars
+        _path(painter, color, lambda p: p.addRoundedRect(
+            QRectF(4.0, 3.0, 3.0, 10.0), 1.2, 1.2))
+        _path(painter, color, lambda p: p.addRoundedRect(
+            QRectF(9.0, 3.0, 3.0, 10.0), 1.2, 1.2))
+    elif key == "camera":                     # a video camera
+        _pen(painter, color)
+        painter.drawRoundedRect(QRectF(2.0, 4.4, 7.6, 7.2), 2, 2)
+        _path(painter, color, lambda p: p.addPolygon(QPolygonF([
+            QPointF(9.6, 6.6), QPointF(14.0, 4.4), QPointF(14.0, 11.6),
+            QPointF(9.6, 9.4)])))
+    elif key == "close":                      # a cross
+        _pen(painter, color, 2.0)
+        painter.drawLine(QPointF(3.6, 3.6), QPointF(12.4, 12.4))
+        painter.drawLine(QPointF(12.4, 3.6), QPointF(3.6, 12.4))
     else:                                     # unknown key: draw nothing
         return
 

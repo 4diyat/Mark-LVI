@@ -165,10 +165,10 @@ def _paint_orb(painter, overlay) -> None:
                 layer.end()
             _ORB_IMAGE = image
         if not _ORB_IMAGE.isNull():
-            halo = QRadialGradient(QPointF(x, y), radius * 1.9)
+            halo = QRadialGradient(QPointF(x, y), radius * 1.25)
             halo.setColorAt(0, QColor('#174a83')); halo.setColorAt(1, QColor(0, 0, 0, 0))
             painter.setPen(Qt.PenStyle.NoPen); painter.setBrush(halo)
-            painter.drawEllipse(QPointF(x, y), radius * 1.9, radius * 1.9)
+            painter.drawEllipse(QPointF(x, y), radius * 1.25, radius * 1.25)
             painter.drawImage(QRectF(x - radius * 1.25, y - radius * 1.25,
                                      radius * 2.5, radius * 2.5), _ORB_IMAGE)
             return
@@ -219,50 +219,117 @@ def _paint_pill(painter, overlay) -> None:
     painter.drawRoundedRect(rect, _model.PILL_RADIUS, _model.PILL_RADIUS)
 
 
+def _draw_icon(painter, name, x, y, size=24):
+    """The bundled vector icons (`ui.hud_icons`), with a glyph fallback.
+
+    Same contract as `command_paint._draw_icon`: a Qt-less recording painter
+    cannot load SVGs and falls back to a drawn diamond, so headless tests of
+    the frame keep working.
+    """
+    try:
+        from ui.command_paint import _draw_icon as draw
+
+        draw(painter, name, x, y, size)
+    except Exception:  # noqa: BLE001 — non-Qt painters cannot load SVGs
+        from PyQt6.QtGui import QColor
+
+        painter.setPen(QColor('#4ba2ff'))
+        _text_like(painter, x, y, size, size)
+
+
+def _text_like(painter, x, y, w, h):
+    """The fallback diamond, drawn without a text call."""
+    from PyQt6.QtCore import QPointF, Qt
+
+    if hasattr(Qt, "PenStyle"):
+        painter.setPen(Qt.PenStyle.NoPen)
+    centre = QPointF(x + w / 2, y + h / 2)
+    painter.drawEllipse(centre, w / 4, h / 4)
+
+
 def _paint_words(painter, overlay) -> None:
-    """Header, actual session status, transcript and response."""
+    """The redesigned artboard's words: session chip, status, transcript."""
     QPointF, QRectF, Qt, QColor, QPen, _QRadial = _qt()
     font = painter.font()
-    painter.setPen(QPen(QColor('#34516a'), 1))
-    painter.setBrush(QColor('#08131d'))
-    painter.drawRoundedRect(QRectF(990, 40, 250, 55), 27, 27)
-    # Mic icon is a label for the voice state, not a permission indicator.
-    active = overlay.state in ('listening', 'voice_idle')
-    accent = QColor('#29e6b4' if active else '#70aadb')
-    painter.setPen(QPen(accent, 2)); painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.drawEllipse(QPointF(1019, 67), 20, 20)
-    painter.setBrush(accent); painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawRoundedRect(QRectF(1015, 56, 8, 15), 4, 4)
-    painter.setPen(QPen(accent, 2))
-    painter.drawLine(QPointF(1011, 68), QPointF(1011, 72))
-    painter.drawLine(QPointF(1011, 72), QPointF(1019, 76))
-    painter.drawLine(QPointF(1019, 76), QPointF(1027, 72))
-    painter.drawLine(QPointF(1027, 72), QPointF(1027, 68))
-    painter.drawLine(QPointF(1019, 76), QPointF(1019, 80))
-    font.setPixelSize(23); painter.setFont(font); painter.setPen(QColor(TEXT))
-    painter.drawText(QPointF(40, 57), 'J A R V I S')
-    font.setPixelSize(14); painter.setFont(font); painter.setPen(QColor('#58adff'))
-    painter.drawText(QPointF(40, 81), 'M O D E  S U A R A')
-    font.setPixelSize(12); painter.setFont(font); painter.setPen(accent)
-    painter.drawText(QPointF(1050, 71), _model.status_word(overlay.state))
 
-    font.setPixelSize(19); painter.setFont(font); painter.setPen(QColor(TEXT))
-    transcript = _model.lines_for(overlay.transcript, 54)[:2]
-    for index, line in enumerate(transcript):
-        painter.drawText(QPointF(640 - _half_width(painter, line), 550 + index * 23), line)
-    font.setPixelSize(14); painter.setFont(font); painter.setPen(QColor('#c0d3e3'))
-    answer = _model.lines_for(overlay.answer, 76)[:2]
-    for index, line in enumerate(answer):
-        painter.drawText(QPointF(640 - _half_width(painter, line), 590 + index * 18), line)
-    # Low-contrast baseline is decorative. Only the measured level controls
-    # the bars rising above it; it is not presented as a frequency spectrum.
-    level = max(0., min(1., getattr(overlay, '_audio_level', 0.0)))
+    # THE SESSION CHIP, top-right: mic glyph, "Sesi suara", the state's dot
+    # and word, the accent underline the artboard draws under it.
+    active = overlay.state in ('listening', 'voice_idle')
+    accent = QColor('#3486fe' if active else '#70aadb')
+    chip_x, chip_y, chip_w, chip_h = 1064, 40, 196, 44
+    painter.setPen(QPen(QColor('#1a2b47'), 1))
+    painter.setBrush(QColor('#0b1526'))
+    painter.drawRoundedRect(QRectF(chip_x, chip_y, chip_w, chip_h), 22, 22)
+    _draw_icon(painter, 'mic', chip_x + 14, chip_y + 11, 22)
+    painter.setPen(QColor(MUTED))
+    font.setPixelSize(13); painter.setFont(font)
+    painter.drawText(QPointF(chip_x + 44, chip_y + 27), 'Sesi suara')
     painter.setPen(Qt.PenStyle.NoPen)
-    for i in range(65):
-        scale = 1.0 - abs(i - 32) / 40.0
-        height = 2 + level * 12 * max(0.0, scale)
-        painter.setBrush(QColor('#247ad0' if level > 0 else '#25405a'))
-        painter.drawRoundedRect(QRectF(390 + i * 7, 616 - height / 2, 3, height), 1, 1)
+    painter.setBrush(QColor(accent))
+    painter.drawEllipse(QPointF(chip_x + 124, chip_y + 22), 4, 4)
+    painter.setPen(QColor(TEXT))
+    painter.drawText(QPointF(chip_x + 136, chip_y + 27),
+                     'Aktif' if active else _model.status_word(overlay.state))
+    try:
+        painter.setPen(QPen(QColor('#3486fe'), 2.6))
+        painter.drawLine(QPointF(chip_x + 44, chip_y + chip_h - 6),
+                         QPointF(chip_x + chip_w - 18, chip_y + chip_h - 6))
+    except Exception:                               # noqa: BLE001, S110
+        pass                                        # a decoration, never fatal
+
+    # THE STATUS WORD, centred above the orb with its dot — the artboard
+    # moves the state out of the corner to where the eyes already are.
+    font.setPixelSize(17); painter.setFont(font)
+    word = _model.status_word(overlay.state)
+    word_w = _half_width(painter, word)
+    dot_x = 640 - word_w - 18
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor('#3486fe') if active else QColor('#25405a'))
+    painter.drawEllipse(QPointF(dot_x, 97), 5, 5)
+    painter.setPen(QColor(TEXT))
+    painter.drawText(QPointF(640 - word_w + 10, 103), word)
+
+    # The transcript pill's words, with the LIVE-TRANSCRIPT chip top-right
+    # and the LEVEL TRACK top-left — the pill's own top band — so the words
+    # below are never crossed by either. An empty transcript draws neither
+    # chip nor words; an idle level draws the track at zero.
+    pill_left, pill_top = _model.PILL_AT
+    level = max(0., min(1., getattr(overlay, '_audio_level', 0.0)))
+    track_w, track_h = 220, 6
+    track_x, track_y = pill_left + 18, pill_top + 20
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor('#0f1c30'))
+    painter.drawRoundedRect(QRectF(track_x, track_y, track_w, track_h), 3, 3)
+    if level > 0:
+        painter.setBrush(QColor('#3486fe'))
+        painter.drawRoundedRect(QRectF(track_x, track_y,
+                                       max(6.0, track_w * level), track_h), 3, 3)
+    painter.setPen(QColor(MUTED))
+    font.setPixelSize(11); painter.setFont(font)
+    painter.drawText(QPointF(track_x + track_w + 10, track_y + 6),
+                     f'{round(level * 100)}%')
+
+    transcript = _model.lines_for(overlay.transcript, 54)[:2]
+    if transcript:
+        chip_w2, chip_h2 = 150, 26
+        chip_x2 = pill_left + _model.PILL_W - chip_w2 - 18
+        chip_y2 = pill_top + 12
+        painter.setPen(QPen(QColor('#243c66'), 1))
+        painter.setBrush(QColor('#122239'))
+        painter.drawRoundedRect(QRectF(chip_x2, chip_y2, chip_w2, chip_h2), 13, 13)
+        painter.setPen(QColor('#cfe0f0'))
+        font.setPixelSize(11); painter.setFont(font)
+        painter.drawText(QPointF(chip_x2 + 14, chip_y2 + 17), 'Transkrip langsung')
+        font.setPixelSize(19); painter.setFont(font); painter.setPen(QColor(TEXT))
+        for index, line in enumerate(transcript):
+            painter.drawText(QPointF(640 - _half_width(painter, line),
+                                     588 + index * 23), line)
+    # The answer reads UNDER the control row, on the footnote's band but
+    # centred — the footnote is the left third, the answer the middle.
+    font.setPixelSize(14); painter.setFont(font); painter.setPen(QColor('#c0d3e3'))
+    answer = _model.lines_for(overlay.answer, 76)[:1]
+    for line in answer:
+        painter.drawText(QPointF(640 - _half_width(painter, line), 706), line)
     font.setPixelSize(10); painter.setFont(font); painter.setPen(QColor(MUTED))
     painter.drawText(QPointF(*_model.FOOTNOTE_AT), _model.footnote())
 
@@ -303,3 +370,87 @@ def _half_width(painter, text: str) -> float:
         return len(text) * 3.2
 
 
+# ── the control row ─────────────────────────────────────────────────────
+
+# ── the redesigned artboard's control row (artboard-voice-mode.png) ──────
+# REAL widget tiles (built by `voice_paint.build_control_row`), so the
+# geometry lives with the frame's other artboard numbers.
+TILE_W, TILE_H, TILE_PITCH = 112, 52, 116
+TILE_ROW_Y = 642
+TILE_ROW_X0 = 452
+
+def build_control_row(overlay, window) -> None:
+    """The artboard's bottom tiles as REAL controls, one action each.
+
+    The painter draws the frame; these tiles are widgets because a
+    control that only looked pressed would be a drawing, not a button.
+    A tile whose handler the wiring did not supply is NOT built —
+    the row keeps its own honesty slot for a backend that is not there.
+    THE WHOLE ROW IS A DECORATION'S BETTER COUSIN: on a Qt that cannot
+    build buttons (a recording stub, a headless build) the frame still
+    starts, Esc still closes, and the row is simply absent.
+    """
+    try:
+        _build_tiles(overlay, window)
+    except Exception as exc:                     # noqa: BLE001
+        print(f"[JARVIS] Voice overlay: control row unavailable — "
+              f"{type(exc).__name__}: {exc}")
+
+
+def _build_tiles(overlay, window) -> None:
+    from PyQt6.QtCore import QSize
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import QPushButton
+
+    try:
+        from ui import tray_glyphs
+    except Exception:                            # noqa: BLE001
+        tray_glyphs = None
+
+    TILE = ('QPushButton { background:rgba(11,21,38,220); color:#cfe0f0;'
+            'border:1px solid #1a2b47; border-radius:12px; font-size:12px;'
+            'padding-top:6px; padding-bottom:4px; }'
+            'QPushButton:hover { background:rgba(18,34,57,230); }')
+
+    def tile(label, icon_key, handler, accessible):
+        button = QPushButton(label, window)
+        button.setGeometry(*_tile_rect(overlay))
+        if tray_glyphs is not None:
+            button.setIcon(QIcon(tray_glyphs.pixmap(icon_key, '#58aaff', 22)))
+            button.setIconSize(QSize(22, 22))
+        button.setAccessibleName(accessible)
+        button.setStyleSheet(TILE)
+        button.clicked.connect(lambda _checked=False: handler())
+        button.show()
+        overlay._tiles.append(button)
+        overlay._tile_index += 1
+        return button
+
+    overlay._tiles = []
+    overlay._tile_index = 0
+    if overlay._on_pause is not None:
+        tile("Hentikan", "pause", _press_pause,
+             "Hentikan pelacakan gestur")
+    if overlay._on_camera is not None:
+        tile("Kamera", "camera", _press_camera,
+             "Nyalakan atau matikan kamera gestur")
+    tile("Tutup", "close", overlay.handle_escape, "Tutup tampilan suara (Esc)")
+
+def _tile_rect(overlay):
+    """The next tile slot, left to right, at the artboard's bottom row."""
+    x = TILE_ROW_X0 + overlay._tile_index * TILE_PITCH
+    return (x, TILE_ROW_Y, TILE_W, TILE_H)
+
+def _press_pause(overlay) -> None:
+    try:
+        overlay._on_pause()
+    except Exception as exc:                     # noqa: BLE001
+        print(f"[JARVIS] Voice overlay: pause refused — "
+              f"{type(exc).__name__}: {exc}")
+
+def _press_camera(overlay) -> None:
+    try:
+        overlay._on_camera()
+    except Exception as exc:                     # noqa: BLE001
+        print(f"[JARVIS] Voice overlay: camera toggle refused — "
+              f"{type(exc).__name__}: {exc}")

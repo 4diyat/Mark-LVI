@@ -79,8 +79,12 @@ def start_voice_overlay(shell: "AmbientShell") -> bool:
     exact moment the feature is being judged.
     """
     from ui.voice_overlay import VoiceOverlay
+    from ui.voice_gesture_controls import toggle_pause, toggle_tracking
 
-    overlay = VoiceOverlay(on_close=lambda: _on_close(shell))
+    overlay = VoiceOverlay(
+        on_close=lambda: _on_close(shell),
+        on_pause=lambda: toggle_pause(shell),
+        on_camera=lambda: toggle_tracking(shell))
     if not overlay.start(active=False):
         _note(shell, f"Voice overlay unavailable ({overlay.error}).")
         return False

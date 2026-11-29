@@ -100,16 +100,18 @@ def test_the_paused_tile_says_it_is_paused():
 # ── what the frame says ─────────────────────────────────────────────────────
 
 def test_the_three_status_words_are_the_artboards():
-    assert voice_overlay.status_word("listening") == "MENDENGARKAN"
-    assert voice_overlay.status_word("speaking") == "BERBICARA"
-    assert voice_overlay.status_word("idle") == "SIAGA"
+    # The redesigned artboard (artboard-voice-mode.png) draws the words
+    # sentence-case, the ellipsis on the words that are still happening.
+    assert voice_overlay.status_word("listening") == "Mendengarkan…"
+    assert voice_overlay.status_word("speaking") == "Berbicara"
+    assert voice_overlay.status_word("idle") == "Siaga"
 
 
 def test_an_unknown_state_does_not_raise_and_does_not_lie():
     overlay = voice_overlay.VoiceOverlay()
     overlay.set_state("menari")
     assert overlay.state == "idle"
-    assert voice_overlay.status_word(overlay.state) == "SIAGA"
+    assert voice_overlay.status_word(overlay.state) == "Siaga"
 
 
 def test_the_transcript_and_the_answer_are_both_on_screen():
@@ -383,7 +385,7 @@ def test_the_frame_draws_the_words_the_artboard_draws():
     painter = _paint(overlay)
     words = painter.drawn_words()
 
-    assert "MENDENGARKAN" in words
+    assert "Mendengarkan…" in words
     assert "LAYANAN GESTUR AKTIF" in words
     assert "ringkas tabel ini" in words
     assert "plafon" in words
