@@ -265,8 +265,7 @@ def paint_tools(panel, snap) -> None:
         panel._buttons[f"tl_quick:{key}"].setText(_t(f"ui.panel.quick.{key}"))
     labels["tl_find_header"].setText(_t("ui.page.tools.find"))
     # R15: the card states its own limits — file NAMES under three folders,
-    # not a natural-language search. A person reads the limit, not a
-    # control that pretends to search more than it does.
+    # not a search that pretends to read more than it does.
     labels["tl_find_note"].setText(_t("ui.page.tools.find_limits"))
     # `hits` is a PROPERTY (a tuple), not a method.
     hits = tuple(getattr(panel, "hits", ()) or ())
@@ -295,11 +294,40 @@ def paint_tools(panel, snap) -> None:
                                       mode=_t(f"ui.page.tools.snap_{active}")))
 
 def paint_gestures(panel, snap) -> None:
-    labels = _labels(panel)
-    _keyed(labels, "gs_name", 6, "ui.page.gestures.g1")
-    _keyed(labels, "gs_note", 6, "ui.page.gestures.g1.note")
+    """Board 22's cards, painted from the real binding store: the chip is the
+    store's word — the same table "Ganti aksi" walks — and the honest sentence
+    about controllers that still follow the built-in map stays too."""
+    from actions.gesture_binding import read_state
+    from core.gesture_binding import ACTIONS
+
+    from ui import pages_people
+    from ui.hud_icons import icon as lucide
+
+    labels, pal = _labels(panel), PALETTES[panel._theme]
+    bindings = read_state()
+    card_style = (f"background:{pal['card']};border:1px solid {pal['line']};"
+                  "border-radius:12px;")   # the cards and the action grid share it
+    chip_style = f"background:{pal['accent']};color:#08213f;border-radius:11px;padding:1px 10px;"
+    for index, (slot, name_key, glyph) in enumerate(pages_people.board22_gestures()):
+        labels[f"gs_card:{index}"].setStyleSheet(card_style)
+        labels[f"gs_icon:{index}"].setPixmap(lucide(glyph, pal["accent"], 20).pixmap(20, 20))
+        labels[f"gs_name:{index}"].setText(_t(name_key))
+        labels[f"gs_aksi:{index}"].setText(_t("ui.page.gestures.action.word"))
+        action = bindings.get(slot, "")
+        chip = labels[f"gs_chip:{index}"]
+        chip.setText(_t(f"ui.page.gestures.action.{action}")
+                     if action in ACTIONS else _t("ui.page.gestures.absent"))
+        chip.setStyleSheet(chip_style + "font-weight:600;")
+        edit = panel._buttons[f"gs_edit:{index}"]
+        edit.setText(_t("ui.page.gestures.change"))
+        edit.setEnabled(True)
+    labels["gs_action_header"].setText(_t("ui.page.gestures.actions_header"))
+    for chip in range(min(6, len(ACTIONS))):
+        labels[f"gs_action:{chip}"].setText(_t(f"ui.page.gestures.action.{ACTIONS[chip]}"))
+        labels[f"gs_action:{chip}"].setStyleSheet(card_style)
     labels["gs_absent"].setText(_t("ui.page.gestures.absent"))
     labels["gs_note"].setText(_t("ui.page.gestures.note"))
+
 
 def paint_consent(panel, snap) -> None:
     """Board 7: the four-step onboarding ladder, painted from the panel's flow.
@@ -462,15 +490,25 @@ def paint_access(panel, snap) -> None:
     motion.setText("—")
     motion.setEnabled(False)
     labels["ac_gestures_header"].setText(_t("ui.page.access.gestures"))
+    # Board 22 made rebinding real: this section paints the SAME bindings the
+    # gesture page does — two surfaces, one store, no disagreement.
+    from actions.gesture_binding import read_state
+    from core.gesture_binding import ACTIONS
+
     from ui import pages_people
-    for index, (name_key, _note) in enumerate(pages_people.gesture_rows()[:3]):
+    bindings = read_state()
+    for index, (slot, name_key, _glyph) in enumerate(
+            pages_people.board22_gestures()):
         labels[f"ac_gest_card:{index}"].setStyleSheet(
             f"background:{pal['card']};border-radius:12px;")
         labels[f"ac_gest_name:{index}"].setText(_t(name_key))
-        labels[f"ac_gest_act:{index}"].setText(_t("ui.page.access.unavailable"))
+        action = bindings.get(slot, "")
+        labels[f"ac_gest_act:{index}"].setText(
+            _t(f"ui.page.gestures.action.{action}")
+            if action in ACTIONS else _t("ui.page.access.unavailable"))
         edit = panel._buttons[f"ac_gest_edit:{index}"]
-        edit.setText("")
-        edit.setEnabled(False)
+        edit.setText(_t("ui.page.gestures.change"))
+        edit.setEnabled(True)
     labels["ac_footnote"].setText(_t("ui.page.access.footnote"))
 
 def paint_plugins(panel, snap) -> None:

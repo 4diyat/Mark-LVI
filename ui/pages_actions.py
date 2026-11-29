@@ -244,7 +244,7 @@ def _enter_desktop_after_onboarding(shell: "AmbientShell") -> None:
 
         if not open_workspace(shell):
             _say(shell, _t("ui.page.consent.desktop_unavailable"))
-    except Exception as e:                       # noqa: BLE001
+    except Exception:                            # noqa: BLE001
         _say(shell, _t("ui.page.consent.desktop_unavailable"))
 
 
@@ -340,9 +340,24 @@ def motion_toggle(shell: "AmbientShell") -> bool:
 
 
 def gesture_rebind(shell: "AmbientShell", index: int) -> bool:
-    """Gesture controllers do not consume the saved binding table."""
-    _say(shell, _t("ui.page.access.gesture.unavailable"))
-    return False
+    """Board 22's "Ganti aksi": walk the action cycle for one gesture.
+
+    The policy validates, the adapter persists, and the message is the
+    decision's own sentence: a no-op press says so; a failed write never
+    claims the map moved.
+    """
+    from actions import gesture_binding as adapter
+    from core.gesture_binding import GESTURES
+
+    if not 0 <= int(index) < len(GESTURES):
+        return False
+    decision = adapter.cycle(GESTURES[int(index)])
+    ok = adapter.apply(decision)
+    _say(shell, decision.reason)
+    panel = getattr(shell, "_panel", None)
+    if ok and panel is not None and callable(getattr(panel, "refresh", None)):
+        panel.refresh()          # the chip now says what the store says
+    return ok
 
 
 def _voice_auth_call(shell, method: str, *args, fail: str = "Verifikasi suara gagal") -> bool:

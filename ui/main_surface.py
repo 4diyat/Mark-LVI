@@ -133,6 +133,8 @@ class MainSurface:
         module_scroll.setWidget(self.modules)
         self.home = self._home_page()
         self.pages = {'orb': self.home, 'modules': module_scroll}
+        from ui import visual_card
+        visual_card.install(self)   # board 23's card; registers the 'visual' page
         for page in self.pages.values():
             self.stack.addWidget(page)
         column.addWidget(self.stack, 1)
