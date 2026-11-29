@@ -404,47 +404,6 @@ def build_plugins(panel, page) -> None:
     build(panel, page)
 
 
-def build_light(panel, page) -> None:
-    """Board 18, transcribed from `b18()`: board 6's layout in light tokens.
-
-    NOT A SECOND PAGE OF WIDGETS WITH ITS OWN COLOURS. `b18()` draws exactly
-    the permission page — four 412x62 cards at 106, a 412x118 log box at 426,
-    two 200x40 pills at 574, the same words — and differs only in the palette.
-    So this page is board 6 with the `l18_` prefix and the palette comes from
-    `PALETTES[panel._theme]`. A page carrying its own colours would be board
-    17a's mistake again.
-    """
-    from PyQt6.QtWidgets import QLabel, QPushButton
-
-    page.hide()
-    panel._pages["light"] = page
-
-    panel._labels["l18_perm_header"] = at(page, QLabel, text_box(24, 92, 10, width=300), "")
-    for index in range(4):
-        y = 106 + index * 72
-        # The card, the name, the subtitle and the 40x22 dot at x=378 — the
-        # four things b18 draws per row, at b18's own coordinates.
-        panel._labels[f"l18_card:{index}"] = _at(page, QLabel, 24, y, 412, 62, "")
-        panel._labels[f"l18_name:{index}"] = _at(page, QLabel, 44, y + 16, 300, 18, "")
-        panel._labels[f"l18_sub_name:{index}"] = _at(
-            page, QLabel, 44, y + 35, 300, 16, "")
-        panel._labels[f"l18_state:{index}"] = _at(page, QLabel, 378, y + 20, 40, 22, "")
-
-    panel._labels["l18_log_header"] = at(page, QLabel, text_box(24, 412, 10, width=300), "")
-    panel._labels["l18_log_box"] = _at(page, QLabel, 24, 426, 412, 118, "")
-    for index in range(3):
-        panel._labels[f"l18_log:{index}"] = _at(
-            page, QLabel, 40, 438 + index * 32, 380, 20, "")
-
-    panel._buttons["l18_clear"] = QPushButton("", page)
-    panel._buttons["l18_clear"].setGeometry(24, 574, 200, 40)
-    panel._buttons["l18_clear"].clicked.connect(lambda: panel._call("history_clear"))
-    panel._buttons["l18_export"] = QPushButton("", page)
-    panel._buttons["l18_export"].setGeometry(236, 574, 200, 40)
-    panel._buttons["l18_export"].clicked.connect(
-        lambda: panel._call("history_export"))
-
-
 def build_brand(panel, page) -> None:
     """Board 21: swatches and the four tray states, read from the program."""
     from PyQt6.QtWidgets import QLabel
@@ -514,7 +473,7 @@ def build_installer(panel, page) -> None:
 __all__ = ["INSTALL_MODES", "LEVEL_KEYS", "MOTION_KEY", "TEXT_SCALES",
            "TEXT_SCALE_KEY",
            "active_language", "apply_mode", "build_brand",
-           "build_installer", "build_light", "build_plugins", "build_security",
+           "build_installer", "build_plugins", "build_security",
            "languages", "level_counts", "levels", "modes", "orb_states",
            "palette_swatches", "plugin_rows", "reduced_motion", "set_language",
            "set_plugin", "set_reduced_motion", "set_text_scale", "text_scale"]

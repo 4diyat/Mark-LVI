@@ -115,6 +115,14 @@ class ToolsPage(QWidget):
         note.setWordWrap(True); content.addWidget(note)
         content.addWidget(self._button(tr('Buka Obrolan', 'Open Chat'), self.open_chat), 0, Qt.AlignmentFlag.AlignLeft)
         box.addWidget(card)
+        # R17: the dead "Belum tersedia" buttons are replaced by absent_slot
+        # cards — one honest sentence each, no control that implies an action
+        # with no backend (§4: screen reading and form filling have no surface).
+        from ui.components import absent_slot
+        from ui.tray_pages import PALETTES
+        from ui.tray_theme import resolve_theme
+        from memory.config_manager import get_ui_theme
+        absent_palette = PALETTES[resolve_theme(get_ui_theme())]
         for title, description in (
             (tr('Baca layar', 'Read screen'), tr('Kontrol pembacaan layar pada halaman ini belum tersedia. Fitur tangkapan layar lain mungkin tetap tersedia.',
                                                 'This page has no screen-reading control. Other screenshot features may still be available.')),
@@ -123,8 +131,9 @@ class ToolsPage(QWidget):
         ):
             card, content = self._panel(); content.addWidget(heading(title, 'desktopSubheading'))
             note = heading(description, 'desktopMuted'); note.setWordWrap(True); content.addWidget(note)
-            unavailable = self._button(tr('Belum tersedia', 'Unavailable'), lambda: None); unavailable.setEnabled(False)
-            content.addWidget(unavailable, 0, Qt.AlignmentFlag.AlignLeft); box.addWidget(card)
+            content.addWidget(absent_slot(page, text=tr('Belum tersedia', 'Unavailable'),
+                                          palette=absent_palette))
+            box.addWidget(card)
         card, content = self._panel(); content.addWidget(heading(tr('Privasi dan koneksi', 'Privacy and connection'), 'desktopSubheading'))
         note = heading(tr('Perintah dan audio dapat dikirim ke layanan model. Jangan masukkan informasi sensitif tanpa mempertimbangkan tujuan pengiriman.',
                           'Commands and audio may be sent to the model service. Consider the destination before entering sensitive information.'), 'desktopMuted')

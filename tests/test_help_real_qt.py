@@ -24,10 +24,11 @@ assert panel.open() and panel.set_page('help')
 app.processEvents()
 assert panel._labels['title'].isVisible()
 assert 'not available' in panel._labels['hp_read'].text().lower()
-assert not panel._buttons['hp_read'].isEnabled()
-assert 'not available' in panel._labels['hp_preview'].text().lower()
-assert not panel._buttons['hp_form_apply'].isEnabled()
-assert all(not panel._inputs[f'hp_form_input:{i}'].isEnabled() for i in range(3))
+# R17: the dead read/apply controls are gone; the gap is stated by an
+# absent_slot card, not drawn as a disabled control.
+assert 'not available' in panel._labels['hp_read_slot'].text().lower()
+assert 'not available' in panel._labels['hp_form_slot'].text().lower()
+assert 'hp_read' not in panel._buttons and 'hp_form_apply' not in panel._buttons
 QTest.mouseClick(panel._buttons['hp_dictate_tools'], Qt.MouseButton.LeftButton)
 assert panel.page == 'tools'
 assert not panel.notes, panel.notes

@@ -40,7 +40,7 @@ from ui import tokens
 __all__ = [
     "card_height", "list_pitch", "row_pitch",
     "toggle_style", "pill_style", "card_style",
-    "scroll_list", "desktop_frame", "desktop_head",
+    "scroll_list", "desktop_frame", "desktop_head", "absent_slot",
 ]
 
 
@@ -108,6 +108,50 @@ def pill_style(palette: dict, *, primary: bool) -> str:
             f"border:1px solid {palette['line_accent']};"
             f"border-radius:{radius}px;"
             f"font-size:{tokens.BODY}px;}}")
+
+
+# ── the absent slot (R17) ──────────────────────────────────────────────────
+
+def absent_slot(parent, *, text, palette, x=None, y=None, width=None,
+                height=None):
+    """A card stating, in one honest sentence, a control that has no backend.
+
+    WHY THIS EXISTS (R17)
+        Principle 3 (honesty beats completeness) was applied inconsistently:
+        some surfaces wrote "tidak tersedia" while others drew a dead, greyed
+        control that looked as though clicking it would do something. A slot
+        that is present but empty reads as a bug; a control that is drawn but
+        has no backend reads as a lie. So every control without a backend is
+        drawn as THIS card — one sentence, no button, nothing that suggests an
+        action that will not happen.
+
+    THE GAP LIST IS THE SOURCE. `design/new-ui-proposal-ANALISIS.md` §4 records
+    each feature that has no surface; every such row must appear as an
+    `absent_slot` on the surface that would otherwise imply it, rather than as
+    a dead control.
+
+    `x`/`y`/`width` ARE OPTIONAL. The tray panel places its cards at absolute
+    artboard coordinates, so a caller there passes them; a desktop page that
+    adds the card to a layout passes nothing and the card sizes to its text
+    (with `height` as a floor). Qt is imported here, inside the function, for
+    the same reason `scroll_list` does it: this module stays screen-free for
+    headless tests.
+    """
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QLabel
+
+    label = QLabel(text, parent)
+    label.setObjectName("absentSlot")
+    label.setWordWrap(True)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    # `card_style` gives the surface and border; the padding keeps the one
+    # honest sentence off the card's edge so it reads as a card, not a label.
+    label.setStyleSheet(card_style(palette) + "QLabel{padding:8px 12px;}")
+    height = height if height is not None else card_height(2)
+    label.setMinimumHeight(height)
+    if x is not None and y is not None and width is not None:
+        label.setGeometry(x, y, width, height)
+    return label
 
 
 # ── the scrolling column ───────────────────────────────────────────────────

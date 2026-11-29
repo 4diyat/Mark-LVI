@@ -447,13 +447,21 @@ def build_consent(panel, page) -> None:
 
 
 def build_help(panel, page) -> None:
-    """Help cards: voice tools and honest unavailable screen/form controls."""
-    from PyQt6.QtWidgets import QLabel, QLineEdit, QPushButton
+    """Help cards: voice tools and honest absent slots for screen/form controls."""
+    from PyQt6.QtWidgets import QLabel, QPushButton
+
+    from ui.components import absent_slot
+    from ui.tray_pages import PALETTES
 
     page.hide()
     panel._pages["help"] = page
-    for key, y, height in (("dictate", 82, 132), ("read", 226, 124),
-                           ("form", 362, 260)):
+    # R17: the read and form cards carry absent_slot cards where dead controls
+    # used to be — one honest sentence each, no button or field implying an
+    # action with no backend (§4: screen reading and form filling have no
+    # surface here). The dead "read" button and the dead form fields/apply
+    # button are gone; the gap is stated, not drawn as a tempting control.
+    for key, y, height in (("dictate", 82, 132), ("read", 226, 152),
+                           ("form", 390, 168)):
         panel._labels[f"hp_{key}_card"] = _at(page, QLabel, 24, y, 412, height, "")
         panel._labels[f"hp_{key}_header"] = _at(page, QLabel, 42, y + 12, 374, 20, "")
 
@@ -466,28 +474,13 @@ def build_help(panel, page) -> None:
 
     panel._labels["hp_read"] = _at(page, QLabel, 42, 262, 374, 40, "")
     panel._labels["hp_read"].setWordWrap(True)
-    button = QPushButton("", page)
-    button.setGeometry(42, 309, 168, 28)
-    button.setEnabled(False)
-    panel._buttons["hp_read"] = button
+    panel._labels["hp_read_slot"] = absent_slot(
+        page, text="", palette=PALETTES[panel._theme], x=42, y=309, width=374)
 
-    panel._labels["hp_form_note"] = _at(page, QLabel, 42, 398, 374, 40, "")
+    panel._labels["hp_form_note"] = _at(page, QLabel, 42, 424, 374, 40, "")
     panel._labels["hp_form_note"].setWordWrap(True)
-    for index in range(3):
-        y = 442 + index * 35
-        panel._labels[f"hp_form_label:{index}"] = _at(page, QLabel, 42, y, 120, 28, "")
-        field = QLineEdit(page)
-        field.setGeometry(164, y, 252, 28)
-        field.setObjectName(f"hp_form_input:{index}")
-        field.setEnabled(False)
-        panel._inputs[f"hp_form_input:{index}"] = field
-
-    panel._labels["hp_preview"] = _at(page, QLabel, 42, 548, 374, 30, "")
-    panel._labels["hp_preview"].setWordWrap(True)
-    button = QPushButton("", page)
-    button.setGeometry(42, 583, 168, 28)
-    button.setEnabled(False)
-    panel._buttons["hp_form_apply"] = button
+    panel._labels["hp_form_slot"] = absent_slot(
+        page, text="", palette=PALETTES[panel._theme], x=42, y=476, width=374)
 
 
 __all__ = ["GESTURES", "build_consent", "build_gestures", "build_help",

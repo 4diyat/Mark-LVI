@@ -34,7 +34,7 @@ def test_the_recognise_group_holds_gestures_and_consent():
 
 def test_the_configure_group_holds_the_settings():
     atur = group_pages(GROUP_ATUR)
-    assert atur == ["security", "access", "plugins", "light", "brand", "installer"]
+    assert atur == ["security", "access", "plugins", "brand", "installer"]
 
 
 def test_no_page_appears_in_two_groups():

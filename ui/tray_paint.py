@@ -122,7 +122,6 @@ _PAGE_PAINTERS = {
     "security": "paint_security",
     "access": "paint_access",
     "plugins": "paint_plugins",
-    "light": "paint_light",
     "brand": "paint_brand",
     "installer": "paint_installer",
 }
