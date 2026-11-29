@@ -401,7 +401,7 @@ def test_the_light_theme_is_the_same_widget_with_another_palette(
 
     window = panel._window
     dark = window._style
-    assert "#101820" in dark
+    assert "#0b1526" in dark
 
     assert panel.set_theme("light") is True
     assert panel.theme == "light"

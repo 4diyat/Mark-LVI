@@ -36,14 +36,16 @@ AMBER = "#ff9a40"
 TEXT = "#ffffff"
 MUTED = "#a6bbcb"
 # Colours represent recorded outcomes, not the action's risk classification.
-GREEN = "#1fe393"
-YELLOW = "#ffcc00"
-RED = "#f44a42"
-#: The box's own vertical gradient, top to bottom, from `n03()`.
-FILL_TOP, FILL_BOTTOM = "#182639", "#10151d"
+from ui.palette import APP as _APP
+GREEN = _APP["GREEN"]
+YELLOW = _APP["ACC2"]
+RED = _APP["RED"]
+#: The box's own vertical gradient, top to bottom, from `n03()` — the glass
+#: card's top light down to the panel surface.
+FILL_TOP, FILL_BOTTOM = "#152238", "#0b1526"
 #: The row the bar is on, lifted out of the fill so the selection is visible in
 #: a screenshot and in a stylesheet.
-ROW_ACTIVE = "#0E2130"
+ROW_ACTIVE = "#122239"
 SECONDARY = "#C4D6DE"
 
 #: `FONT` in the sheet is a fallback chain; Space Grotesk is not on every

@@ -353,7 +353,7 @@ def paint_security(panel, snap) -> None:
     pal = PALETTES[getattr(panel, "_theme", "dark")]
     glyphs = {"safe": ("✓", pal["accent"]),
               "medium": ("↶", pal["amber"]),
-              "risky": ("!", "#f44a42")}
+              "risky": ("!", pal["red"])}
     for index, (level, name_key, note_key) in enumerate(pages_admin.levels()):
         labels[f"sec_name:{index}"].setText(_t(name_key))
         labels[f"sec_note:{index}"].setText(_t(note_key))
@@ -496,7 +496,7 @@ def paint_health(panel, snap) -> None:
     pal = PALETTES[panel._theme]
     # The three verdicts, as colours. A card states its status by colour and
     # by its own sentence; the dot alone would be a control without words.
-    status_colour = {OK: pal["accent"], WARN: pal["amber"], DOWN: "#f44a42"}
+    status_colour = {OK: pal["accent"], WARN: pal["amber"], DOWN: pal["red"]}
     try:
         report = health_actions.snapshot()
     except Exception:                                # noqa: BLE001

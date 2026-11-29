@@ -36,8 +36,9 @@ from ui import voice_overlay as _model
 CYAN = "#3486fe"
 TEXT = "#ffffff"
 MUTED = "#a6bbcb"
-LINE_ACC = "#243040"
-PANEL = "#101820"       # the transcript pill's surface, as the sheet fills it
+from ui.palette import APP as _APP
+LINE_ACC = _APP["BORDER_A"]
+PANEL = _APP["PANEL"]   # the transcript pill's surface, as the sheet fills it
 TILE = "#071018"        # the camera inset, drawn as such in the sheet
 _ORB_IMAGE = None
 

@@ -81,8 +81,10 @@ LIGHT_PAIRS = [
 
 def test_the_light_palette_has_all_the_tokens_the_stylesheet_reads():
     """The stylesheet reads these keys; a missing one would KeyError at paint."""
+    # "red" joined the set: the status/risk dot colour, read by the painters
+    # (security glyph, health DOWN) instead of a hard-coded hex per surface.
     expected = {"base", "panel", "card", "line", "line_accent", "text",
-                "muted", "accent", "amber", "on_accent"}
+                "muted", "accent", "amber", "red", "on_accent"}
     assert set(PALETTES["light"]) == expected
 
 

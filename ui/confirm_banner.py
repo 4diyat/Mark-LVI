@@ -30,13 +30,15 @@ from core.i18n import label as _t
 # and this module was the last one reading `C` — which is exactly why it was
 # the one surface that looked nothing like its artboard.
 #
-# Values are copied from the design tokens (`ui/tokens.py`), not invented: BASE, TEXT,
-# MUTED, AMBER and LINE are the sheet's tokens, and #0C1B26 is the artboard's
-# own card fill for the risk dialog.
-BASE = "#0c0d11"
-PANEL = "#101820"
-LINE = "#1c2028"
-LINE_ACC = "#243040"
+# COLOURS come from the one writer (`ui/palette.APP`), not copied: the navy
+# glass surface is the palette's, and a palette change must reach the risk
+# dialog without anyone remembering this file.
+from ui.palette import APP as _APP
+
+BASE = _APP["BG"]
+PANEL = _APP["PANEL"]
+LINE = _APP["BORDER"]
+LINE_ACC = _APP["BORDER_A"]
 AMBER = "#ff9a40"
 TEXT = "#ffffff"
 MUTED = "#b5c6d5"
