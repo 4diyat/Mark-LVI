@@ -427,8 +427,11 @@ def test_the_palette_is_cached_and_rebuilt_on_a_theme_change(avatar_module, avat
     other = avatar_module.QColor(255, 180, 0)
     changed = avatar._skin_table(bg, other, accent)
     assert changed is not first, "a new accent reused the old palette"
-    assert changed[6, 1, 0].args[0].rgb() != first[6, 1, 0].args[0].rgb() or \
-        changed[6, 2, 0].args[0].rgb() != first[6, 2, 0].args[0].rgb()
+    # `.color().rgb()` is the one brush→colour read both worlds agree on: the
+    # stub's _Brush keeps its constructor arg, real QBrush.color() returns the
+    # QColor — and both colour objects answer .rgb().
+    assert changed[6, 1, 0].color().rgb() != first[6, 1, 0].color().rgb() or \
+        changed[6, 2, 0].color().rgb() != first[6, 2, 0].color().rgb()
 
 
 def test_the_avatar_reports_its_own_span(avatar_module, avatar):

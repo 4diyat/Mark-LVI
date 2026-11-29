@@ -21,7 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # The directories that end up on sys.path in some configuration of this app.
-IMPORT_ROOTS = ("", "core", "memory", "dashboard", "ui", "providers", "actions", "plugins")
+IMPORT_ROOTS = ("", "core", "memory", "dashboard", "ui", "providers", "actions", "plugins",
+                "design")
 
 
 def own_modules() -> dict[str, str]:

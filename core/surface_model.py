@@ -62,6 +62,13 @@ class MemoryEntry:
                 "value": self.value, "updated": self.updated}
 
 
+def _as_entries(rows) -> list[MemoryEntry]:
+    """The one dict→MemoryEntry conversion both load variants share."""
+    return [MemoryEntry(str(r.get("category") or ""), str(r.get("key") or ""),
+                        str(r.get("value") or ""), str(r.get("updated") or ""))
+            for r in rows]
+
+
 def load_memory_entries(*, strict: bool = False) -> list[MemoryEntry]:
     """The ONE load: every remembered fact, newest first. Never raises.
 
@@ -76,9 +83,27 @@ def load_memory_entries(*, strict: bool = False) -> list[MemoryEntry]:
     except Exception as e:                       # noqa: BLE001
         print(f"[JARVIS] Memori tidak terbaca — {type(e).__name__}: {e}")
         return []
-    return [MemoryEntry(str(r.get("category") or ""), str(r.get("key") or ""),
-                        str(r.get("value") or ""), str(r.get("updated") or ""))
-            for r in rows]
+    return _as_entries(rows)
+
+
+def load_memory_entries_with_error(*, strict: bool = False):
+    """The same ONE load, but a read failure comes back as a reported error.
+
+    `load_memory_entries` owes the panel silence: a page that cannot read the
+    store opens empty and lets the user move on. The desktop cannot take that
+    deal — it draws "Not available" and refuses clear-all on an UNREADABLE
+    store, because showing "0 memories" would claim a store that answered,
+    and the honesty rule covers counts too. Same `MemoryEntry` rows either
+    way, so both callers still hold the one row shape (R1).
+    """
+    try:
+        from memory import memory_manager
+
+        rows = list(memory_manager.all_entries_for_ui(strict=strict) or [])
+        return _as_entries(rows), None
+    except Exception as e:                       # noqa: BLE001
+        print(f"[JARVIS] Memori tidak terbaca — {type(e).__name__}: {e}")
+        return None, f"{type(e).__name__}: {e}"
 
 
 def forget_memory_entry(entry) -> bool:

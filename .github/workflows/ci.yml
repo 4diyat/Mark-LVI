@@ -292,12 +292,12 @@ jobs:
               raise SystemExit("mt5_orb did not load — it must import on every OS")
           if not mt5["valid"]:
               raise SystemExit(f"mt5_orb was rejected: {mt5['error']}")
-          if mt5["permissions"] != ["network", "files"]:
+          if mt5["permissions"] != ["network", "files", "input"]:
               raise SystemExit(
                   f"mt5_orb permissions came through as {mt5['permissions']!r}")
           if mt5["enabled"]:
               raise SystemExit("mt5_orb declared a permission but started ENABLED")
-          print("mt5_orb: loaded without MetaTrader5, declared network and files, starts off")
+          print("mt5_orb: loaded without MetaTrader5, declared network, files and input, starts off")
 
           # Notes access local files, so it requires consent even though its
           # filesystem operations are implemented in a helper module.
@@ -332,11 +332,12 @@ jobs:
                   f"market_price permissions came through as {market['permissions']!r}")
           if market["enabled"]:
               raise SystemExit("market_price declared network but started ENABLED")
-          if "network" not in (market["manifest_note"] or ""):
+          if market["manifest_note"]:
               raise SystemExit(
-                  "the scan did not flag the network access hidden in the helper "
-                  f"module; note was {market['manifest_note']!r}")
-          print("market_price: network declared from the helper, warned not refused")
+                  "the helper-aware scan reads the network the helper performs, so "
+                  "an over-declaration warning would contradict it; note was "
+                  f"{market['manifest_note']!r}")
+          print("market_price: network declared; the scan follows the helper, so the manifest is consistent")
 
           # The fifth is prayer_times, and it carries the other thing worth
           # pinning about a plugin that has DEFAULTS: a PLUGIN_SETTINGS schema

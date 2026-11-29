@@ -56,7 +56,12 @@ def name_controls(panel) -> None:
         # a label a screen reader can act on; prefer the tooltip, which says
         # what the control IS. A real word is the name regardless of length.
         if len(text.strip()) <= 1:
-            name = widget.toolTip() or key
+            # Painted rows (the more-list) carry their visible name on a child
+            # QLabel, not on the button text — read THAT first, or the screen
+            # reader announces an internal key like "more:routines".
+            painted = panel._labels.get(f"more_name:{key.split(':', 1)[-1]}")
+            child_text = painted.text().strip() if painted is not None else ""
+            name = child_text or widget.toolTip() or key
         else:
             name = text or widget.toolTip() or key
         try:

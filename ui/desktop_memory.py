@@ -171,10 +171,12 @@ class MemoryPage(QWidget):
         self.status.setText(_t('ui.workspace.loading'))
         def read():
             try:
-                from core.surface_model import load_memory_entries
+                from core.surface_model import load_memory_entries_with_error
                 # The ONE load, shared with the panel (R1): the desktop holds the
-                # same `MemoryEntry` model, not a second row shape.
-                rows, error = load_memory_entries(strict=True), None
+                # same `MemoryEntry` model, not a second row shape. The
+                # error-reporting twin keeps "unreadable" distinct from "empty"
+                # — an unreadable store must not be drawn as "0 memories".
+                rows, error = load_memory_entries_with_error(strict=True)
             except Exception as exc:  # noqa: BLE001
                 rows, error = None, f'{type(exc).__name__}: {exc}'
             from ui.qt_thread import run_on_qt_thread

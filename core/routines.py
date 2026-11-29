@@ -164,11 +164,24 @@ def parse_schedule(text: str) -> Schedule:
                 days.append(num)
     days.sort()
 
+    if days:
+        return Schedule(time=time_str, days=tuple(days))
+
     # "setiap hari" / bare "hari" means every day — no day filter.
-    every_day = bool(re.search(r"\bsetiap\s+hari\b|\bhari\b", raw)) and not days
-    if every_day or not days:
+    if re.search(r"\bsetiap\s+hari\b|\bhari\b", raw):
         return Schedule(time=time_str, days=())
-    return Schedule(time=time_str, days=tuple(days))
+
+    # A bare time ("07:00", "jam 07") is the builder's own shape. Anything
+    # else still standing is a word the parser does NOT understand — a day
+    # name in another language ("Monday"), a fuzzy qualifier ("pagi"). Such a
+    # phrase used to be guessed into "every day", which is exactly the guess
+    # this parser forbids: a routine that fires on the wrong days is worse
+    # than no routine, so an unreadable phrase is refused, not interpreted.
+    leftover = re.sub(r"\b\d{1,2}:\d{2}\b", " ", raw)
+    leftover = re.sub(r"\b(?:jam|setiap|hari)\b|[\d:,\.\s]+", " ", leftover)
+    if leftover.strip():
+        return Schedule(time="")
+    return Schedule(time=time_str, days=())
 
 
 def parse_schedule_or_raise(text: str) -> Schedule:

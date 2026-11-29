@@ -210,7 +210,7 @@ def test_the_privacy_page_titles_itself(panel_module):
 
     panel = tray_panel.TrayPanel({})
     panel.open()
-    panel._page = tray_pages.PAGE_PRIVACY
+    panel.set_page(tray_pages.PAGE_PRIVACY)
     tray_paint.paint(panel, tray_panel_model.snapshot())
 
     assert panel._labels["title"].text() == "Izin & Privasi"
@@ -225,7 +225,7 @@ def test_the_main_page_keeps_the_assistant_name(panel_module):
 
     panel = tray_panel.TrayPanel({})
     panel.open()
-    panel._page = tray_pages.PAGE_MAIN
+    panel.set_page(tray_pages.PAGE_MAIN)
     tray_paint.paint(panel, tray_panel_model.snapshot())
 
     assert panel._labels["title"].text() == "JARVIS"
@@ -237,7 +237,7 @@ def test_the_history_page_titles_itself(panel_module):
 
     panel = tray_panel.TrayPanel({})
     panel.open()
-    panel._page = tray_pages.PAGE_HISTORY
+    panel.set_page(tray_pages.PAGE_HISTORY)
     tray_paint.paint(panel, tray_panel_model.snapshot())
 
     assert panel._labels["title"].text().lower() != "jarvis", (
@@ -253,11 +253,11 @@ def test_switching_pages_repaints_the_title(panel_module):
     panel.open()
     snap = tray_panel_model.snapshot()
 
-    panel._page = tray_pages.PAGE_MAIN
+    panel.set_page(tray_pages.PAGE_MAIN)
     tray_paint.paint(panel, snap)
     main_title = panel._labels["title"].text()
 
-    panel._page = tray_pages.PAGE_PRIVACY
+    panel.set_page(tray_pages.PAGE_PRIVACY)
     tray_paint.paint(panel, snap)
     privacy_title = panel._labels["title"].text()
 

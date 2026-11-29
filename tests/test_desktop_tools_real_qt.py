@@ -82,7 +82,14 @@ desktop.buttons['memory'].click(); assert not page.search_view.hits
 # Helper cards do not enable screen reading or browser form automation.
 desktop.buttons['tools'].click(); page.help_button.click()
 buttons = page.tabs.widget(1).findChildren(type(page.help_button))
-assert len([x for x in buttons if x.text() == 'Unavailable' and not x.isEnabled()]) == 2
+# R17: the dead "Unavailable" BUTTONS became honest absent-slot labels —
+# one sentence per missing backend, no control that implies an action.
+from PyQt6.QtWidgets import QLabel
+help_labels = page.tabs.widget(1).findChildren(QLabel)
+assert not [x for x in buttons if x.text() == 'Unavailable'], 'a dead control is drawn'
+assert len([x for x in help_labels if x.text() == 'Unavailable']) == 2
+for feature in ('Read screen', 'Fill forms'):
+    assert any(feature in x.text() for x in help_labels), feature
 page.tabs.setCurrentIndex(0)
 # Quick action never overwrites an existing draft or sends a command.
 home.field.setText('existing draft'); calls_sent=[]; shell.on_text_command = lambda text: calls_sent.append(text)

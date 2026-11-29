@@ -217,8 +217,16 @@ class ToastStack:
             return True
         try:
             from PyQt6.QtCore import Qt
-            from PyQt6.QtWidgets import QWidget
+            from PyQt6.QtWidgets import QApplication, QWidget
 
+            # A WIDGET WITHOUT A RUNNING QApplication IS NOT AN EXCEPTION.
+            # Qt aborts the whole process for it, which no `except` below
+            # survives — so the guard is explicit: a surface asked to start
+            # before the app exists reports the honest False, the same
+            # answer every start_* failure gives.
+            if QApplication.instance() is None:
+                self._error = "no running QApplication"
+                return False
             window = QWidget()
             window.setWindowFlags(window_flags(Qt))
             window.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)

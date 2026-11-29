@@ -12,17 +12,33 @@ import pytest
 
 from tests.qtstub import fresh_ui, restore_ui
 
-_SAVED = fresh_ui()
-
-from ui.desktop_navigation import (desktop_stylesheet, _high_contrast_active,  # noqa: E402
-                                   DesktopWorkspace)
-from ui.palette import PANEL  # noqa: E402
+_SAVED = None
 
 
-@pytest.fixture(autouse=True)
-def _restore_qt():
+@pytest.fixture(scope="module", autouse=True)
+def _stub_qt_session():
+    """The stub lives for THIS module's tests, not for the collection.
+
+    Same ruling as test_reduced_motion: a module-level `fresh_ui()` installs
+    during collection and poisons every alphabetically-earlier file's tests
+    with a stub PyQt6 (theme_contrast sorts after routines, so its window
+    covered voice_wiring and the workflow test). The ui imports move inside
+    the fixture; `PANEL` stays at module level because ui/palette imports
+    no Qt.
+    """
+    global _SAVED
+    _SAVED = fresh_ui()
+    from ui.desktop_navigation import (desktop_stylesheet,  # noqa: E402
+                                       _high_contrast_active,
+                                       DesktopWorkspace)
+    globals().update(desktop_stylesheet=desktop_stylesheet,
+                     _high_contrast_active=_high_contrast_active,
+                     DesktopWorkspace=DesktopWorkspace)
     yield
     restore_ui(_SAVED)
+
+
+from ui.palette import PANEL  # noqa: E402
 
 
 def _contrast(fg: str, bg: str) -> float:
