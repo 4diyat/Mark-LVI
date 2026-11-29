@@ -4,6 +4,12 @@ These test the pure policy in `core.keyboard_nav` with no Qt. The point is
 predictability: Tab and Shift+Tab move through enabled widgets in a fixed,
 declared order, disabled widgets are never tab stops, and the sequence
 wraps at the ends.
+
+WHAT THIS TEST DOES NOT COVER
+    The Qt widget's actual focus behaviour. This checks the DECIDED order and
+    the wrap rules on `Focusable` descriptors; that the tray panel's tab order
+    is built from this policy, that Enter activates the focused control and Esc
+    closes, is the surface test `test_keyboard_accessibility`.
 """
 from __future__ import annotations
 

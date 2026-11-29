@@ -3,6 +3,12 @@
 `core.detail_route` is the one answer to "which memory, and how do I open
 it?" (R2). The tray panel and the desktop workspace both call it, so opening
 the same memory from either surface must resolve to the SAME `MemoryTarget`.
+
+WHAT THIS TEST DOES NOT COVER
+    The widget that actually opens the page. This checks that a row resolves to
+    a canonical target and that the route agrees across surfaces; that the
+    panel's card click and the desktop's inline expand both drive this route and
+    show the right page is the surface tests' job.
 """
 import pytest
 

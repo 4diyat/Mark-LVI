@@ -93,16 +93,23 @@ yang menyatakan "tidak ada permukaan" adalah keputusan, bukan kelalaian —
 dan karena tidak ada permukaan, satu-satunya tempat yang bisa menyatakannya
 adalah teks.
 
-| Kesenjangan | Penjelasan |
-|---|---|
-| Setting notifikasi desktop | Setting (`desktop_notifications`) tetap ada dan berfungsi, tetapi tidak ada kontrol di layar untuk mengubahnya (drawer lama dihapus bersama mockup lama). Di-toggle lewat `config/api_keys.json`. |
-| Skema `jarvis://` | Tidak ada tombol: pendaftaran skema sekarang hanya lewat command line (`core/deeplink.py` menjawab dari OS). Cara masuknya harus disebutkan — fitur tanpa tombol dan tanpa cara masuk yang tercatat adalah fitur yang tidak ada. |
-| Mode tamu | Dihapus dari panel, wiring, dan kedua katalog: mode tamu membutuhkan SELURUH permukaan berhenti membaca memori & riwayat, dan tidak ada yang melakukannya. Pemilik: jika tidak bisa, jangan digambar. |
-| Susun jendela (board 12) | UI tiga thumbnail ada, perilaku OS di belakangnya belum — lihat prioritas 3. |
-| Engine saran proaktif (board 11) | Kartu saran digambar, engine belum — lihat prioritas 4. |
-| Form dan baca layar (board 13) | Belum tersedia di panel. Adapter lama dinonaktifkan: ia tidak memverifikasi halaman aktif dan tidak meminta tinjauan pengguna. Input suara di Alat menuju asisten, bukan mengetik ke aplikasi lain. |
-| Pairing dan handoff ponsel (board 16) | Tidak tersedia di panel; `PairingSession` lokal bukan koneksi ponsel. Dashboard jarak jauh memiliki jalur tersendiri yang belum terhubung ke kartu ini. |
-| Wajah floating (face bubble) | Simpanan lama yang sengaja dipertahankan **hanya opt-in**: `ui_mode` `"bubble"`. `python main.py` di mode `hud`/`ambient` menunjukkan board 1 (orb + panel + toast) **tanpa** avatar — avatar tidak ada di 22 mockup. |
+| Kesenjangan | Status | Penjelasan & permukaan yang menyatakannya |
+|---|---|---|
+| Setting notifikasi desktop | **Terbuka** | Setting (`desktop_notifications`) tetap ada dan berfungsi, tetapi tidak ada kontrol di layar untuk mengubahnya (drawer lama dihapus bersama mockup lama). Di-toggle lewat `config/api_keys.json`. Tidak ada permukaan panel yang menggambarnya — tetap tercatat di sini sebagai fitur tanpa kontrol UI. |
+| Skema `jarvis://` | **Terbuka** | Tidak ada tombol: pendaftaran skema sekarang hanya lewat command line (`core/deeplink.py` menjawab dari OS). Cara masuknya harus disebutkan — fitur tanpa tombol dan tanpa cara masuk yang tercatat adalah fitur yang tidak ada. Tidak ada `absent_slot` di panel; masuknya adalah CLI, bukan tombol. |
+| Mode tamu | **Terbuka** (dihapus) | Dihapus dari panel, wiring, dan kedua katalog: mode tamu membutuhkan SELURUH permukaan berhenti membaca memori & riwayat, dan tidak ada yang melakukannya. Pemilik: jika tidak bisa, jangan digambar. Halaman Keamanan menyatakan penghapusannya (`Kontrol OS dinonaktifkan`); kartu tamu lama digantikan oleh kartu verifikasi suara. |
+| Susun jendela (board 12) | **Tertutup — R15** | UI tiga thumbnail dipertahankan, perilaku OS di belakangnya belum. **R15 menutup gap dengan kalimat jujur**, bukan kontrol mati: `tl_snap_note` di halaman Alat bertuliskan "Susunan jendela belum tersedia di build ini; jendela tidak dipindahkan." Tombol thumbnail adalah preferensi yang disimpan saja. |
+| Engine saran proaktif (board 11) | **Terbuka** | Kartu saran (`rt_suggest_header`) digambar di halaman Rutinitas, tetapi engine proaktif yang menghasilkan saran belum penuh: saran yang ditampilkan berasal dari kuota/kebijakan yang ada, bukan engine prediktif baru. Tetap tercatat sebagai gap sebagian. |
+| Form dan baca layar (board 13) | **Terbuka** | Belum tersedia di panel. Adapter lama dinonaktifkan: ia tidak memverifikasi halaman aktif dan tidak meminta tinjauan pengguna. Input suara di Alat menuju asisten, bukan mengetik ke aplikasi lain. **Ditampilkan sebagai `absent_slot`** di halaman Bantuan: `hp_read_slot` dan `hp_form_slot` bertuliskan "Belum tersedia". |
+| Pairing dan handoff ponsel (board 16) | **Terbuka** | Tidak tersedia di panel; `PairingSession` lokal bukan koneksi ponsel. Dashboard jarak jauh memiliki jalur tersendiri yang belum terhubung ke kartu ini. **Ditampilkan sebagai kontrol jujur** di halaman Plugin: tombol pasangan digambar lalu dinonaktifkan+disembunyikan, dengan label `pl_phone` ("panel tidak terhubung ke transport pasangan") — bukan tombol mati yang menggoda. |
+| Wajah floating (face bubble) | **Terbuka** (opt-in) | Simpanan lama yang sengaja dipertahankan **hanya opt-in**: `ui_mode` `"bubble"`. `python main.py` di mode `hud`/`ambient` menunjukkan board 1 (orb + panel + toast) **tanpa** avatar — avatar tidak ada di 22 mockup. Tetap tercatat sebagai gap opt-in, bukan default. |
+
+**Aturan pencatatan (R25).** Setiap gap yang tertutup dicatat di kolom Status bersama
+refaktor yang menutupnya (R15 menutup *Susun jendela*). Setiap gap yang masih terbuka
+tetap tercatat **dan** muncul sebagai pernyataan jujur di permukaan yang relevan —
+entah sebagai `absent_slot` (`ui/components.py`), kalimat jujur di label, atau
+kontrol yang dihapus dengan penjelasan. Sebuah gap tidak boleh sekadar hilang
+dari UI tanpa jejak di daftar ini.
 
 ## 5. Aturan refaktor ke depan (dari analisis ini)
 
