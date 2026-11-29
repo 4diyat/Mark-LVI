@@ -62,8 +62,15 @@ VERIFY_TIMEOUT_SECONDS = 600.0
 # to feel responsive, long enough that a cough does not authenticate anyone.
 MIN_SPEECH_SECONDS = 1.2
 
-# How many samples the enrollment flow collects.
-SAMPLES_TO_ENROLL = 4
+# How many samples the enrollment flow collects. Board 20's artboard says
+# THREE — "pendaftaran 3 sampel" — and three are enough to average a timbre
+# fingerprint; the fourth was collecting, not verifying.
+SAMPLES_TO_ENROLL = 3
+
+# How long one enrollment sample records, in seconds. The artboard's own
+# instruction: "Bicaralah secara alami selama 4 detik" — long enough to carry
+# prosody, short enough that three of them do not feel like an interrogation.
+ENROLL_SAMPLE_SECONDS = 4.0
 
 # The detector's input rate, same as the wake-word detector (16 kHz int16).
 SAMPLE_RATE = 16000

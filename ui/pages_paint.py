@@ -58,6 +58,28 @@ def paint_memory(panel, snap) -> None:
     # `panel_head()`, rendered in the shared subtitle at (24,54).
     labels["mem_section"].setText(_t("ui.page.memory.section"))
 
+    # THE SEARCH PILL: placeholder text is repainted with the locale; the
+    # magnifier is drawn as a pixmap beside it (a font's glyph coverage lies,
+    # the same reason the header's icons are QPainter primitives).
+    search = labels.get("mem_search")
+    if search is not None:
+        search.setPlaceholderText(_t("ui.page.memory.search"))
+    glyph = labels.get("mem_search_glyph")
+    if glyph is not None:
+        pal = PALETTES[getattr(panel, "_theme", "dark")]
+        glyph.setStyleSheet("background:transparent;border:none;")
+        try:
+            from ui import tray_glyphs
+            glyph.setPixmap(tray_glyphs.pixmap("search", pal["muted"], 16))
+        except Exception:  # noqa: BLE001 - stub Qt cannot rasterize
+            pass
+    foot = labels.get("mem_foot")
+    if foot is not None:
+        foot.setText(_t("ui.page.memory.footnote"))
+        foot.setStyleSheet(
+            f"color:{PALETTES[getattr(panel, '_theme', 'dark')]['muted']};"
+            "background:transparent;font-size:12px;")
+
     # THE LIST IS REBUILT FROM THE STORE ON EVERY PAINT. The section marker
     # and the two pills are this page's own frame; the rows are the store's.
     # `populate_memory` clears the column and adds one card per entry (plus a
@@ -125,7 +147,6 @@ def paint_routines(panel, snap) -> None:
     visible_rows = rows[page * 3:page * 3 + 3]
     panel._routine_ids = [str(row.get("key") or "") for row in visible_rows]
     pal = PALETTES[getattr(panel, "_theme", "dark")]
-    paused = pages_people.suggestion_paused()
 
     # UP TO THREE ROUTINE CARDS from the store; a card past the store's length
     # says so and disables its controls, matching the artboard's three slots.
@@ -136,7 +157,7 @@ def paint_routines(panel, snap) -> None:
         toggle = panel._buttons.get(f"rt_toggle:{index}")
         delete = panel._buttons.get(f"rt_delete:{index}")
         show = row is not None or (not rows and index == 0)
-        for part in ("card", "name", "when", "what"):
+        for part in ("card", "name", "when", "what", "pill"):
             labels[f"rt_{part}:{index}"].setVisible(show)
         for ctrl in (toggle, delete):
             if ctrl is not None:
@@ -146,6 +167,7 @@ def paint_routines(panel, snap) -> None:
                 "ui.page.routines.unavailable" if unavailable else "ui.page.routines.empty"))
             labels[f"rt_when:{index}"].setText("")
             labels[f"rt_what:{index}"].setText("")
+            labels[f"rt_pill:{index}"].setText("")
             for ctrl in (toggle, delete):
                 if ctrl is not None:
                     ctrl.setEnabled(False)
@@ -153,6 +175,16 @@ def paint_routines(panel, snap) -> None:
             labels[f"rt_name:{index}"].setText(str(row["name"]))
             labels[f"rt_when:{index}"].setText(str(row["when"]))
             labels[f"rt_what:{index}"].setText(str(row["what"]) or _t("ui.page.routines.no_command"))
+            # THE ARTBOARD'S STATUS PILL: "Aktif" lit in the accent, "Nonaktif
+            # sementara" muted. It reads the store row, never the toggle state,
+            # so a paused row is described the way the board names it.
+            pill = labels[f"rt_pill:{index}"]
+            pill.setText(_t("ui.page.routines.pill_active" if row["on"]
+                            else "ui.page.routines.pill_paused"))
+            pill.setStyleSheet(
+                f"background:{pal['accent'] if row['on'] else pal['card']};"
+                f"color:{pal['on_accent'] if row['on'] else pal['muted']};"
+                f"border:1px solid {pal['line']};border-radius:11px;")
             if toggle is not None:
                 toggle.setEnabled(bool(row.get("key")))
                 toggle.setCheckable(True)
@@ -167,17 +199,42 @@ def paint_routines(panel, snap) -> None:
                 delete.setToolTip(_t("ui.page.routines.delete"))
                 delete.setAccessibleName(f"{_t('ui.page.routines.delete')}: {row['name']}")
 
-    # THE BUILDER: one line for the schedule phrase.
+    # THE BUILDER: one phrase line, its live preview, Save/Cancel.
     labels["rt_builder_label"].setText(_t("ui.page.routines.daily"))
-    labels["rt_builder_note"].setText(_t("ui.page.routines.builder_note"))
-    panel._inputs["rt_builder_edit"].setPlaceholderText(_t("ui.page.routines.schedule_hint"))
-    panel._inputs["rt_builder_command"].setPlaceholderText(_t("ui.page.routines.command_hint"))
-    create = panel._buttons["rt_builder_create"]
-    create.setText(_t("ui.page.routines.create"))
-    create.setEnabled(not unavailable)
-    labels["rt_suggest_header"].setText(_t("ui.page.routines.suggest"))
-    labels["rt_suggest_note"].setText(
-        _t("ui.page.routines.no_engine"))
+    panel._inputs["rt_builder_edit"].setPlaceholderText(
+        _t("ui.page.routines.builder_placeholder"))
+    new = panel._buttons["rt_new"]
+    new.setText(_t("ui.page.routines.new"))
+    new.setEnabled(not unavailable)
+    save = panel._buttons["rt_builder_save"]
+    save.setText(_t("ui.page.routines.save"))
+    save.setEnabled(not unavailable)
+    panel._buttons["rt_builder_cancel"].setText(_t("ui.page.routines.cancel"))
+    # THE PREVIEW IS THE PARSE, DRAWN: what the parser would store, or the
+    # reason it refuses. Same `parse_schedule` the save path calls — the
+    # preview and the stored row cannot disagree (R14's rule, kept).
+    phrase = str(panel._inputs["rt_builder_edit"].text() or "").strip()
+    preview = labels["rt_preview"]
+    status = labels["rt_builder_status"]
+    if not unavailable and phrase:
+        from core.routines import humanize_when, parse_schedule_or_raise
+        schedule_text, _, payload = phrase.partition(",")
+        try:
+            schedule = parse_schedule_or_raise(schedule_text)
+        except ValueError:
+            preview.setText("")
+            if not payload.strip():
+                status.setText(_t("ui.page.routines.preview_needs_command"))
+            else:
+                status.setText(_t("ui.page.routines.invalid_schedule"))
+        else:
+            status.setText("")
+            preview.setText(_t(
+                "ui.page.routines.preview_line",
+                when=humanize_when(schedule),
+                payload=payload.strip() or _t("ui.page.routines.no_command")))
+    else:
+        preview.setText("")
     labels["rt_more"].setText(_t("ui.page.routines.page", page=page + 1,
                                       total=total_pages, count=len(rows))
                               if not unavailable else "")
@@ -189,8 +246,6 @@ def paint_routines(panel, snap) -> None:
         button.setAccessibleName(label)
         button.setEnabled(enabled and not unavailable)
     labels["rt_footnote"].setText(_t("ui.page.routines.footnote"))
-    if (button := panel._buttons.get("rt_pause")) is not None:
-        button.setText(_t("ui.page.routines.resume" if paused else "ui.page.routines.pause"))
 
 def paint_tools(panel, snap) -> None:
     from ui import pages_people
@@ -253,7 +308,7 @@ def paint_consent(panel, snap) -> None:
     flow's own total, the four segments fill as the ladder advances, and each
     step's card and controls are the artboard's own — reused, not redrawn.
     """
-    from core.onboarding import MIC, PRESENCE, VERIFY, Onboarding
+    from core.onboarding import KEY, MIC, PRESENCE, Onboarding
 
     labels = _labels(panel)
     flow = getattr(panel, "_onboarding", None) or Onboarding.start()
@@ -274,8 +329,22 @@ def paint_consent(panel, snap) -> None:
         labels[f"cn_step:{seg}"].setStyleSheet(
             f"background:{accent if lit else idle};border-radius:2px;")
 
-    panel._buttons["cn_toggle"].setVisible(step in (PRESENCE, VERIFY))
-    if step == PRESENCE:
+    key_field = panel._inputs.get("cn_key")
+    if key_field is not None:
+        key_field.setVisible(step == KEY)
+        key_field.setPlaceholderText(_t("ui.page.consent.key.hint"))
+    panel._buttons["cn_toggle"].setVisible(step == PRESENCE)
+    if step == KEY:
+        # Board 20's first step: the key field, and an honest read of what a
+        # stored key means — never a claim that it was validated here.
+        labels["cn_when"].setText(_t("ui.page.consent.key.when"))
+        labels["cn_what_header"].setText(_t("ui.page.consent.what"))
+        for i in range(3):
+            labels[f"cn_point:{i}"].setText(_t(f"ui.page.consent.key.point{i + 1}"))
+        labels["cn_ack"].setText("")
+        panel._buttons["cn_allow"].setText(_t("ui.page.consent.next"))
+        panel._buttons["cn_deny"].setText(_t("ui.page.consent.skip"))
+    elif step == PRESENCE:
         labels["cn_when"].setText(_t("ui.page.consent.presence.body"))
         labels["cn_what_header"].setText("")
         for i in range(3):
@@ -295,21 +364,14 @@ def paint_consent(panel, snap) -> None:
         labels["cn_ack"].setText(_t("ui.page.consent.ack"))
         panel._buttons["cn_allow"].setText(_t("ui.page.consent.next"))
         panel._buttons["cn_deny"].setText(_t("ui.page.consent.back"))
-    elif step == VERIFY:
-        labels["cn_when"].setText(_t("ui.page.consent.verify.when"))
-        labels["cn_what_header"].setText(_t("ui.page.consent.what"))
-        for i in range(3):
-            labels[f"cn_point:{i}"].setText(_t(f"ui.page.consent.verify.point{i + 1}"))
-        labels["cn_ack"].setText(_t("ui.page.consent.verify.ack"))
-        panel._buttons["cn_allow"].setText(_t("ui.page.consent.verify.next"))
-        panel._buttons["cn_deny"].setText(_t("ui.page.consent.back"))
     else:  # done: the summary reads the record back.
         labels["cn_when"].setText("")
         labels["cn_what_header"].setText(_t("ui.page.consent.done.name"))
         mode = flow.presence_mode
-        lines = [_t("ui.page.consent.summary.mic"),
+        lines = [_t("ui.page.consent.summary.key") if flow.is_done("key")
+                 else _t("ui.page.consent.summary.key_skip"),
+                 _t("ui.page.consent.summary.mic"),
                  _t("ui.page.consent.presence.selected", mode=_t(f"ui.page.consent.presence.{mode}")) if mode else _t("ui.page.consent.presence.pick"),
-                 _t("ui.page.consent.summary.verify"),
                  _t("ui.page.consent.summary.note")]
         for i in range(3):
             labels[f"cn_point:{i}"].setText(lines[i])
@@ -341,76 +403,13 @@ def paint_help(panel, snap) -> None:
 # ── boards 14, 15, 16, 18, 21, 22 ────────────────────────────────────────────
 
 def paint_security(panel, snap) -> None:
-    from ui import pages_admin
+    """Board 14. The painter lives in `ui/pages_security.py` — pages_paint
+    crossed the 600-line ceiling when the artboard's gate activity, LED dots
+    and status pill arrived; the split is the ceiling doing its job."""
+    from ui.pages_security import paint_security as paint
 
-    labels = _labels(panel)
-    labels["sec_levels_header"].setText(_t("ui.page.security.levels"))
-    counts = pages_admin.level_counts()
-    # THE GLYPH each level card draws at its right edge (b14): a tick for
-    # Aman, an undo arrow for Sedang, an exclamation for Berisiko, in the
-    # level's own colour. The cards had the name, note and count but not
-    # the marker that says which policy the row carries.
-    pal = PALETTES[getattr(panel, "_theme", "dark")]
-    glyphs = {"safe": ("✓", pal["accent"]),
-              "medium": ("↶", pal["amber"]),
-              "risky": ("!", pal["red"])}
-    for index, (level, name_key, note_key) in enumerate(pages_admin.levels()):
-        labels[f"sec_name:{index}"].setText(_t(name_key))
-        labels[f"sec_note:{index}"].setText(_t(note_key))
-        labels[f"sec_count:{index}"].setText(str(counts.get(level, 0)))
-        glyph_text, glyph_colour = glyphs.get(level, ("", pal["muted"]))
-        glyph = labels.get(f"sec_glyph:{index}")
-        if glyph is not None:
-            glyph.setText(glyph_text)
-            glyph.setStyleSheet(
-                f"color:{glyph_colour};background:transparent;"
-                f"font-size:16px;font-weight:700;")
-    state = getattr(panel, "_os_control", None)  # OS-control state from the panel
-    if state is None:
-        from actions.os_control import read_state
-        enabled = read_state()
-        labels["sec_os"].setText(_t("ui.page.security.os_off"))
-    else:
-        enabled = state.get("enabled", False)
-        labels["sec_os"].setText(_t("ui.page.security.os_on") if enabled
-                                 else _t("ui.page.security.os_off"))
-    os_toggle = panel._buttons.get("sec_os_toggle")
-    if os_toggle is not None:
-        os_toggle.setChecked(bool(enabled))
-        os_toggle.setToolTip(_t("ui.page.security.os.toggle"))
-    os_confirm = panel._buttons.get("sec_os_confirm")
-    if os_confirm is not None:
-        need_confirm = not enabled
-        os_confirm.setVisible(need_confirm)
-        os_confirm.setText(_t("ui.page.security.os.confirm"))
-        os_confirm.setToolTip(
-            _t("ui.page.security.os.confirm.tip") if need_confirm else "")
+    paint(panel, snap)
 
-    # VERIFIKASI SUARA: the deleted guest-mode card now carries the voice gate.
-    labels["va_header"].setText(_t("ui.page.security.voice_auth"))
-    va = str(getattr(snap, "voice_auth", "off") or "off")
-    labels["va_status"].setText(_t(f"ui.page.security.voice_auth.{va}"))
-    toggle = panel._buttons.get("va_toggle")
-    if toggle is not None:
-        # Reflects the STORED setting, not the live state (locked is still "on").
-        from memory.config_manager import get_voice_auth_enabled
-        try:
-            toggle.setChecked(bool(get_voice_auth_enabled()))
-        except Exception:
-            toggle.setChecked(False)
-        toggle.setToolTip(_t("ui.page.security.voice_auth.toggle"))
-    enroll = panel._buttons.get("va_enroll")
-    if enroll is not None:
-        enroll.setText(_t("ui.page.security.voice_auth.enroll"))
-    delete = panel._buttons.get("va_delete")
-    if delete is not None:
-        delete.setText(_t("ui.page.security.voice_auth.delete"))
-    labels["va_card"].setStyleSheet(
-        f"background:{PALETTES[panel._theme]['panel']};border-radius:12px;"
-        f"border:1px solid {PALETTES[panel._theme]['amber']};")
-    labels["sec_os"].setStyleSheet(
-        f"background:{PALETTES[panel._theme]['panel']};border-radius:12px;"
-        f"border:1px solid {PALETTES[panel._theme]['panel']};")
 
 def paint_access(panel, snap) -> None:
     from ui import pages_admin

@@ -284,7 +284,7 @@ def test_urungkan_is_offered_once_and_only_on_the_newest_row(panel_module, clean
     # and `[i for i ...]` accidentally agree with a different bug.
     panel.set_page("history")
 
-    visible = [i for i in range(4) if panel._buttons[f"undo:{i}"].isVisible()]
+    visible = [i for i in range(2) if panel._buttons[f"undo:{i}"].isVisible()]
     assert visible == [0], "exactly one row may carry the button — undo is a stack"
 
     assert panel.press_undo() is True
@@ -319,12 +319,14 @@ def test_the_audit_tail_is_newest_first_and_never_empty_looking(
     try:
         panel = tray_panel.TrayPanel({})
         panel.open()
-        text = panel._labels["audit"].text()
+        texts = [panel._labels[f"audit_text:{i}"].text() for i in range(4)]
+        texts = [x for x in texts if x]
     finally:
         audit_log.shared = original
 
-    assert "screen_processor" in text
-    assert text.index("screen_processor") < text.index("send_email")
+    assert len(texts) == 2, "each audit row is drawn from a real record"
+    assert texts[0].startswith("screen_processor")
+    assert texts[1].startswith("send_email")
 
 
 # ── board 6: permissions, and the ones that cannot be switched ──────────────

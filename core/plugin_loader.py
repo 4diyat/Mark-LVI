@@ -223,6 +223,12 @@ class PluginRegistry:
                 "enabled": _enabled(rec) if rec.valid else False,
                 "permissions": list(getattr(manifest, "permissions", ()) or ()),
                 "manifest_note": " · ".join(getattr(manifest, "warnings", None) or []),
+                # The artboard's card reads "Nama · vX.Y" and paints a risk
+                # pill; both are facts the manifest already holds. `level` is
+                # the CLAIM — an empty string means "not stated", which the
+                # page reports the way the gate treats it: risky.
+                "version": str(getattr(manifest, "version", "") or ""),
+                "level": str(getattr(manifest, "level", "") or "").strip().lower(),
             })
         return out
 

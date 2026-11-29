@@ -100,11 +100,19 @@ def test_plugin_action_checks_registry_and_permissions_before_saving(monkeypatch
 
 
 def test_confirmation_displays_permissions_and_cancel_makes_no_change():
+    """The gate is the artboard's sheet, not a system message box.
+
+    The sheet names the plugin, lists every declared permission with what it
+    lets the plugin do, carries the not-a-sandbox disclaimer, and Cancel
+    makes no change. The click schedule mirrors the modal loop: the sheet
+    blocks inside its own nested event loop, so the answer is queued before
+    the click that opens it.
+    """
     code = r'''
 import sys
 try:
-    from PyQt6.QtWidgets import QApplication, QMessageBox
-    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QApplication, QPushButton, QFrame, QLabel
+    from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtTest import QTest
 except ImportError:
     sys.exit(77)
@@ -115,17 +123,20 @@ app = QApplication([])
 rows = [dict(name='<plugin>', valid=True, enabled=False, permissions=['network', 'files'], error='')]
 calls, shown = [], []
 panel = TrayPanel({'plugins_list': lambda: rows, 'plugin_toggle': lambda *args: calls.append(args)})
-def reject(dialog):
-    shown.append((dialog.text(), dialog.informativeText(), dialog.textFormat()))
-    return QMessageBox.StandardButton.No
-QMessageBox.exec = reject
+def answer():
+    frame = panel._window.findChild(QFrame, 'plugin_gate_frame')
+    shown.append(' '.join(label.text() for label in frame.findChildren(QLabel)))
+    QTest.mouseClick(frame.findChild(QPushButton, 'plugin_gate_cancel'),
+                     Qt.MouseButton.LeftButton)
 assert panel.open() and panel.set_page('plugins')
 app.processEvents()
+# scheduled last so the 100 ms lands inside the sheet's nested event loop
+QTimer.singleShot(100, answer)
 QTest.mouseClick(panel._buttons['pl_toggle:0'], Qt.MouseButton.LeftButton)
 assert not calls
 assert len(shown) == 1
-assert '<plugin>' in shown[0][0] and 'network access' in shown[0][0] and 'read or write files' in shown[0][0]
-assert 'not a sandbox' in shown[0][1] and shown[0][2] == Qt.TextFormat.PlainText
+assert '<plugin>' in shown[0] and 'network access' in shown[0] and 'read or write files' in shown[0]
+assert 'not a sandbox' in shown[0]
 assert panel._buttons['pl_toggle:0'].text() == 'OFF'
 assert not panel.notes, panel.notes
 '''

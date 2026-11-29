@@ -29,6 +29,25 @@ from ui import voice_hand, voice_overlay
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _gui_when_real_qt():
+    """A QApplication when the real PyQt6 is importable, none when it is not.
+
+    `tests.fakepainter.qt_or_fake` prefers the REAL QtGui classes, and the
+    frame painter reaches `hud_icons.icon`, which builds a QPixmap — a QPixmap
+    without a QGuiApplication ABORTS the process (Qt fatal, not an exception a
+    test could catch). On a machine where even QtGui cannot import, the fake
+    stands in and no QApplication is created: both worlds keep working.
+    """
+    try:
+        from PyQt6.QtWidgets import QApplication
+    except Exception:                                # noqa: BLE001
+        yield
+        return
+    _app = QApplication.instance() or QApplication([])
+    yield
+
+
 # ── the edge glow: the artboard's footnote is the spec ──────────────────────
 
 def test_the_glow_is_absent_when_the_overlay_is_not_active():

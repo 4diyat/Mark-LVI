@@ -50,7 +50,11 @@ with tempfile.TemporaryDirectory() as tmp:
     QTest.qWait(30)  # allow the layout to place freshly loaded cards
     QTest.mouseClick(card.expand, Qt.MouseButton.LeftButton)
     assert card.details.isVisible()
-    assert 'Not available' in card.details.text()
+    # R13's detail shows ONLY what the store records — key, content, updated.
+    # (An older shape drew "Not available" rows for source and confidence;
+    # those rows are gone by ruling, not faked with placeholders.)
+    for word in ('Key:', 'Content:', 'Updated:'):
+        assert word in card.details.text(), card.details.text()
     assert not panel.notes, panel.notes
     desktop.close(); panel.close()
 '''

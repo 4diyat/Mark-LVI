@@ -184,6 +184,14 @@ def test_the_package_has_exactly_the_mockup_modules():
         # when that file crossed the ceiling. It holds the painting arithmetic
         # the admin pages share; it is not page logic.
         "pages_paint_util.py",
+        # Board 14's painter, split out of `pages_paint` at the ceiling for the
+        # same reason: the artboard's AKTIVITAS GERBANG rows read the audit log
+        # the execution gate writes, and that painter is the only one that does.
+        "pages_security.py",
+        # The plugin permission gate: the artboard's small dark sheet (risk
+        # pill, one card per permission, Batal/Aktifkan) that replaced the
+        # QMessageBox when the redesign reached the plugins page.
+        "plugin_permission.py",
         # Clipboard page rendering and guarded session-only actions.
         "clipboard_view.py", "plugin_panel.py", "history_panel.py", "design_workspace.py", "main_surface.py",
         "hud_metrics.py", "hud_orb.py", "hud_pages.py", "hud_icons.py", "hud_style.py", "desktop_navigation.py", "desktop_style.py", "confirmation_flow.py", "command_delivery.py", "desktop_memory.py", "desktop_history.py", "desktop_security.py", "desktop_routines.py", "desktop_tools.py", "desktop_settings.py", "command_bar_delivery.py", "tray_command_delivery.py", "desktop_welcome.py", "desktop_appearance.py", "brand_art.py", "conversation_state.py", "desktop_confirm.py", "mic_guidance.py", "command_suggestions.py", "command_accessibility.py", "command_layout.py", "voice_mode_button.py", "voice_orb.py", "voice_gesture_controls.py", "voice_orb_art.py", "voice_preview.py",

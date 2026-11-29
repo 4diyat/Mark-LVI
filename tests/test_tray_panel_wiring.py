@@ -295,10 +295,10 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
             # store write reached by a click, and each has a test of its own
             # below; this set is what proves the panel's buttons have somewhere
             # to land at all.
-                "memory_forget", "memory_clear", "open_workspace", "routines_pause",
+                "memory_forget", "memory_add", "memory_clear", "open_workspace",
                 "routine_create", "routine_toggle", "routine_delete",
                 "tools_copy",
-                "tools_clear", "tools_safe", "tools_layout", "plugin_toggle", "plugins_list", "consent",
+                "tools_clear", "tools_safe", "tools_layout", "plugin_toggle", "plugins_list", "plugins_reload", "consent",
                 # Board 7's four-step onboarding ladder: advance, back, and
                 # the presence-mode toggle the presence step reuses the switch for.
                 "onboard_next", "onboard_back", "onboard_toggle",
@@ -335,11 +335,12 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            # prefixes — this set is what makes a NEW control
                            # fail here until someone says what it does
                            "mem_add", "mem_clear", "mem_open", "m1_back",
-                           "m1_forget", "m1_export", "rt_pause", "tl_clear", "tl_copy",
+                           "m1_forget", "m1_export", "rt_new", "rt_builder_save", "rt_builder_cancel",
+                           "tl_clear", "tl_copy",
                            "tl_snap_thumb",
                            "cn_toggle", "hp_dictate_tools",
                            "tl_safe", "cn_allow", "cn_deny", "ac_lang",
-                           "ac_motion", "ac_scale", "pl_toggle", "pl_prev", "pl_next", "in_pick",
+                           "ac_motion", "ac_scale", "pl_toggle", "pl_reload", "pl_prev", "pl_next", "in_pick",
                            # board 15's gesture "ubah" cells, by prefix
                            "ac_gest_edit",
                            "more", "more_back", "more_workspace",
@@ -363,7 +364,14 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            # so they have no entry in `actions` — but they are
                            # real controls and must be named here so a new one
                            # cannot be added silently.
-                           "nav", "panel_back", "panel_close", "tl_quick"}
+                           "nav", "panel_back", "panel_close", "tl_quick",
+                           # the More page's group selector and the history
+                           # page's part-of-day filters with its summary jump:
+                           # wiring-level controls that press set_page/scroll,
+                           # not store writes, so no entry in `actions`.
+                           "more_group", "filter_all", "filter_morning",
+                           "filter_afternoon", "filter_evening",
+                           "summary_jump"}
         # `p6*` replaced `permx` when board 6 replaced 06a on the privacy page:
         # the four rows keep the `p6:` prefix, its two buttons are `p6_clear`
         # and `p6_export`, and the history page keeps its own `clear`/`export`.

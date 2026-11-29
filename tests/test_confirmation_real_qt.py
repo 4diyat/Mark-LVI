@@ -51,6 +51,10 @@ threading.Thread(target=lambda: shell.hide_confirm(token)).start()
 QTest.qWait(30); app.processEvents()
 assert banner.isVisible() and shell._confirm_token == current
 # Only explicit human click runs it, and it runs off the Qt thread.
+# Board 20: a risky request arms through stage 1 before it can run.
+assert not banner._stage2_confirm.isEnabled(), 'stage 2 armed before reading'
+QTest.mouseClick(banner._stage1_button, Qt.MouseButton.LeftButton); app.processEvents()
+assert banner._stage2_confirm.isEnabled() and banner._confirm_button is banner._stage2_confirm
 QTest.mouseClick(banner._confirm_button, Qt.MouseButton.LeftButton)
 wait(lambda: bool(ran)); assert ran == [ran[0]] and ran[0] != shell._ui_thread_id
 assert not banner.isVisible()

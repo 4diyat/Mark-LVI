@@ -40,6 +40,26 @@ panel = TrayPanel({})
 assert panel.open()
 
 
+def _key(text: str) -> str:
+    """The WORDS a page shows, minus the two texts that carry the theme.
+
+    The status chip embeds the theme's accent hex inside a <span> (the dot
+    changes colour with the theme — the artboard draws it that way), and the
+    theme toggle names the side it is on ("D"/"L"). Both are theme STATE, not
+    theme-dependent content, so the comparison reads through them.
+    """
+    import re
+
+    if text in ("D", "L"):
+        return "theme"
+    if text.startswith(("Kontras tinggi", "Kontras standar",
+                        "High contrast", "Standard contrast")):
+        # The contrast note names the level that is ON — state, like the
+        # theme letter. The high-contrast run flips it by design.
+        return "contrast note"
+    return re.sub(r"<[^>]+>", "", text).strip()
+
+
 def elements():
     """Every label and button text the panel can show, across all pages."""
     texts = set()
@@ -47,14 +67,17 @@ def elements():
         assert panel.set_page(name)
         tray_paint.paint(panel, panel.snapshot)
         app.processEvents()
+        # The labels dict also holds CONTAINERS (the memory list's scroll
+        # viewport) and FIELDS (the search QLineEdit) — shape-tolerant read,
+        # because the comparison is over the words a page shows.
         for label in panel._labels.values():
-            text = label.text().strip()
+            text = label.text().strip() if hasattr(label, "text") else ""
             if text:
-                texts.add(text)
+                texts.add(_key(text))
         for button in panel._buttons.values():
             text = button.text().strip()
             if text:
-                texts.add(text)
+                texts.add(_key(text))
     return texts
 
 

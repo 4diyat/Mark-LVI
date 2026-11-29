@@ -1,7 +1,10 @@
 """Plugin manager presentation and consent on the Qt thread."""
 from __future__ import annotations
 
+from PyQt6.QtCore import Qt
+
 from ui.page_kit import at, text_box
+from ui import tokens, tray_glyphs
 from ui.tray_pages import PALETTES, _at
 from ui.tray_panel_model import _t
 from ui.pages_paint_util import _paint_phone_code, _paint_phone_state
@@ -28,8 +31,16 @@ def build_plugins(panel, page) -> None:
     for index in range(3):
         y = 106 + index * 70
         panel._labels[f"pl_card:{index}"] = _at(page, QLabel, 24, y, 412, 60, "")
+        # THE ARTBOARD'S CARD: a squircle icon at the left edge, "Nama ·
+        # vX.Y", permission chips under the name, and the risk pill between
+        # name and switch. The painter fills text and colours from the row.
+        panel._labels[f"pl_icon:{index}"] = _at(page, QLabel, 32, y + 14, 32, 32, "")
+        panel._labels[f"pl_icon:{index}"].setAlignment(Qt.AlignmentFlag.AlignCenter)
         panel._labels[f"pl_name:{index}"] = at(
-            page, QLabel, text_box(44, y + 26, 12.5, width=300), "")
+            page, QLabel, text_box(74, y + 30, 12.5, width=210), "")
+        panel._labels[f"pl_level:{index}"] = _at(page, QLabel, 288, y + 16, 64, 18, "")
+        panel._labels[f"pl_level:{index}"].setAlignment(Qt.AlignmentFlag.AlignCenter)
+        panel._labels[f"pl_chips:{index}"] = _at(page, QLabel, 74, y + 40, 208, 16, "")
         panel._labels[f"pl_desc:{index}"] = at(
             page, QLabel, text_box(44, y + 45, 10, width=300), "")
         button = QPushButton("", page)
@@ -37,6 +48,13 @@ def build_plugins(panel, page) -> None:
         button.clicked.connect(
             lambda _checked=False, i=index: click_plugin(panel, i))
         panel._buttons[f"pl_toggle:{index}"] = button
+
+    # THE ARTBOARD'S "MUAT ULANG", top-right of the page: re-runs the same
+    # discovery boot runs. The handler reports what happened.
+    reload_button = QPushButton("", page)
+    reload_button.setGeometry(338, 86, 98, 26)
+    reload_button.clicked.connect(lambda: panel._call("plugins_reload"))
+    panel._buttons["pl_reload"] = reload_button
 
     # SINKRON PONSEL at 346, the 412x130 card at 360, the phone silhouette at
     # (44,380) and (50,390), the "Putuskan" pill at (120,458).
@@ -90,31 +108,44 @@ def registry_rows(panel):
 
 
 def confirm_enable(panel, row):
-    """Ask explicitly with the complete declared permissions; not a sandbox."""
-    from PyQt6.QtCore import Qt
-    from PyQt6.QtWidgets import QMessageBox
-    permissions = row.get("permissions") or []
-    descriptions = {key: _t(f"ui.page.plugins.permission.{key}") for key in (
-        "network", "files", "audio", "input", "shell", "clipboard")}
-    details = "\n".join(f"• {permission} — {descriptions[permission]}"
-                        if permission in descriptions else f"• {permission}"
-                        for permission in permissions)
-    if not details:
-        details = _t("ui.page.plugins.no_permissions")
-    dialog = QMessageBox(panel._window)
-    dialog.setIcon(QMessageBox.Icon.Warning)
-    dialog.setWindowTitle(_t("ui.page.plugins.confirm_title"))
-    dialog.setTextFormat(Qt.TextFormat.PlainText)
-    body = _t("ui.page.plugins.confirm_body", name=row["name"], permissions=details)
-    if row.get("description"):
-        body += "\n\n" + _t("ui.page.plugins.description", description=row["description"])
-    if row.get("manifest_note"):
-        body += "\n\n" + _t("ui.page.plugins.manifest_note", note=row["manifest_note"])
-    dialog.setText(body)
-    dialog.setInformativeText(_t("ui.page.plugins.not_sandbox"))
-    dialog.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-    dialog.setDefaultButton(QMessageBox.StandardButton.No)
-    return dialog.exec() == QMessageBox.StandardButton.Yes
+    """Ask explicitly with the complete declared permissions; not a sandbox.
+
+    The sheet is the artboard's own (`ui/plugin_permission.py`): risk pill,
+    one card per permission with what it lets the plugin do, the disclaimer,
+    Batal / Aktifkan. The old QMessageBox said the same words in a system
+    frame; the words have not changed, the frame has.
+    """
+    from ui import plugin_permission
+
+    return plugin_permission.confirm_enable_widget(panel, row)
+
+
+def _say(shell, text: str) -> None:
+    """One line to the user, through the ONE path the shell already has."""
+    from ui.lifecycle import note
+
+    note(shell, text)
+
+
+def plugin_reload(shell) -> bool:
+    """Re-scan the plugins folder — the artboard's "Muat ulang" button.
+
+    The scan is `main.reload_plugins`, the same discovery boot runs; this
+    wrapper only routes the click and says what happened. A shell without the
+    reload hook (tests, headless panels) reports it rather than pretending.
+    """
+    reload_registry = getattr(shell, "reload_plugins", None)
+    if not callable(reload_registry):
+        _say(shell, _t("ui.page.plugins.reload_unavailable"))
+        return False
+    try:
+        reload_registry()
+    except Exception as exc:  # noqa: BLE001 - a bad scan must not break the panel
+        _say(shell, _t("ui.page.plugins.reload_failed"))
+        print(f"[JARVIS] Plugin reload failed: {type(exc).__name__}: {exc}")
+        return False
+    _say(shell, _t("ui.page.plugins.reloaded"))
+    return True
 
 
 def click_plugin(panel, index):
@@ -151,9 +182,20 @@ def paint_plugins(panel, snap) -> None:
                                _t("ui.page.plugins.subtitle", on=sum(
                                    bool(row.get("valid") and row.get("enabled")) for row in rows),
                                   total=len(rows)))
+    # The artboard's "Muat ulang" pill, top-right: the button exists on the
+    # page even when the registry is unavailable — that is when it is needed.
+    reload_button = buttons.get("pl_reload")
+    if reload_button is not None:
+        reload_button.setText(_t("ui.page.plugins.reload"))
+        reload_button.setToolTip(_t("ui.page.plugins.reloaded"))
+        reload_button.setStyleSheet(
+            f"QPushButton{{background:transparent;color:{pal['text']};"
+            f"border:1px solid {pal['line_accent']};border-radius:13px;"
+            f"font-size:{tokens.BODY}px;}}")
+        reload_button.setAccessibleName(_t("ui.page.plugins.reload"))
     for index in range(3):
         row = rows[page * 3 + index] if page * 3 + index < len(rows) else None
-        for part in ("card", "name", "desc"):
+        for part in ("card", "name", "desc", "icon", "level", "chips"):
             labels[f"pl_{part}:{index}"].setVisible(row is not None)
         button = buttons[f"pl_toggle:{index}"]
         button.setVisible(row is not None)
@@ -161,6 +203,8 @@ def paint_plugins(panel, snap) -> None:
             button.setEnabled(False)
             labels[f"pl_name:{index}"].setText("")
             labels[f"pl_desc:{index}"].setText("")
+            labels[f"pl_chips:{index}"].setText("")
+            labels[f"pl_level:{index}"].setText("")
             continue
         name = str(row.get("name") or "")
         permissions = row.get("permissions")
@@ -174,14 +218,50 @@ def paint_plugins(panel, snap) -> None:
                         "manifest_note": str(row.get("manifest_note") or "")})
         name_label = labels[f"pl_name:{index}"]
         name_label.setTextFormat(Qt.TextFormat.PlainText)
-        name_label.setText(_t(label_for(name)) if label_for(name) else name)
+        label = _t(label_for(name)) if label_for(name) else name
+        # THE ARTBOARD'S "Nama · vX.Y": the version is a manifest fact, shown
+        # only when the manifest states one.
+        version = str(row.get("version") or "")
+        name_label.setText(f"{label} · v{version}" if version else label)
         desc = labels[f"pl_desc:{index}"]
         desc.setTextFormat(Qt.TextFormat.PlainText)
-        desc.setText(_t("ui.page.plugins.declared", permissions=", ".join(permissions))
-                     if available and permissions else _t("ui.page.plugins.no_permissions")
-                     if available else _t("ui.page.plugins.unavailable"))
+        # The declared permissions moved into the chips row; the desc label
+        # keeps the unavailable sentence and the tooltip (the detail the
+        # artboard leaves to a hover).
+        desc.setText("" if available else _t("ui.page.plugins.unavailable"))
         detail = str(row.get("error") or row.get("description") or "")
         desc.setToolTip(detail)
+        # THE RISK PILL, the gate's own vocabulary: the manifest's claimed
+        # level, and "not stated" draws as risky because that is how the
+        # gate treats it — the pill and the gate cannot disagree.
+        level = str(row.get("level") or "") or "risky"
+        level_colour = {"safe": pal["accent"], "medium": pal["amber"],
+                        "risky": pal["red"]}.get(level, pal["muted"])
+        level_label = labels[f"pl_level:{index}"]
+        level_label.setText(_t(f"ui.page.plugins.level.{level}"))
+        level_label.setStyleSheet(
+            f"background:{level_colour};color:{pal['on_accent']};"
+            f"border-radius:9px;font-size:{tokens.META}px;")
+        # THE PERMISSION CHIPS as the artboard draws them, one block per
+        # declared permission. Rich text is the only way one label paints
+        # several backgrounds; text() still returns the words themselves.
+        chip_words = [_t(f"ui.page.plugins.chip.{permission}")
+                      for permission in permissions]
+        chips = labels[f"pl_chips:{index}"]
+        chips.setTextFormat(Qt.TextFormat.RichText)
+        chips.setText(" ".join(
+            f'<span style="background-color:{pal["card"]};'
+            f'color:{pal["muted"]};">&nbsp;{word}&nbsp;</span>'
+            for word in chip_words) if available and chip_words else "")
+        icon = labels[f"pl_icon:{index}"]
+        icon.setStyleSheet(
+            f"background:{pal['card']};border:1px solid {pal['line']};"
+            f"border-radius:9px;")
+        try:
+            icon.setPixmap(tray_glyphs.pixmap(
+                "hexagon", pal["accent"] if enabled else pal["muted"], 16))
+        except Exception:  # noqa: BLE001 - stub Qt cannot rasterize
+            pass
         labels[f"pl_card:{index}"].setStyleSheet(
             f"background:{pal['card']};border:1px solid {pal['line']};border-radius:12px;")
         button.setCheckable(True)

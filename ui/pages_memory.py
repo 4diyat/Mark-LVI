@@ -24,6 +24,7 @@ WHY THE DETAIL PAGE TAKES A KEY RATHER THAN AN INDEX
 from __future__ import annotations
 
 from ui.tray_pages import PALETTES, _at
+from ui.tray_panel_model import _t
 
 from ui.board_geometry import BOARDS
 from ui.page_kit import at, text_box
@@ -54,6 +55,23 @@ def entries() -> list:
     from core.surface_model import load_memory_entries
 
     return load_memory_entries()
+
+
+def _set_memory_query(panel, text: str) -> None:
+    """Store the search pill's text and repaint the list from the store.
+
+    The query lives on the panel, not the page: the list is rebuilt on every
+    paint, so a captured `text` in a closure would go stale the moment the
+    page rebuilt. The filter itself runs in `populate_memory`, against the
+    same `entries()` the unfiltered list shows.
+    """
+    panel._memory_query = str(text or "")
+    panel.refresh()
+
+
+def memory_query(panel) -> str:
+    """The current search pill text, lowercased for the filter."""
+    return str(getattr(panel, "_memory_query", "") or "").strip().lower()
 
 
 def count() -> int:
@@ -154,16 +172,44 @@ def build_memory(panel, page) -> None:
     panel._pages["memory"] = page
     palette = PALETTES["dark"]
 
+    # THE SECTION MARKER SITS BELOW THE COMMAND BAR, NOT BEHIND IT: the bar
+    # spans every page at HEAD_H, and this page's marker used to share its
+    # band. The board pages start their content lower; memory now does too.
     panel._labels["mem_section"] = at(
-        page, QLabel, text_box(tokens.S5, tokens.HEAD_H, tokens.LABEL, width=240), "")
+        page, QLabel, text_box(tokens.S5, 168, tokens.LABEL, width=240), "")
 
-    # The column starts under the section marker and ends above the actions.
-    list_top = tokens.HEAD_H + tokens.S6
-    list_height = tokens.PANEL_H - tokens.ACTION_H - list_top
+    # THE ARTBOARD'S SEARCH PILL, above the list: "Cari memori…" with a
+    # magnifier. It filters the store at paint time — a real read of the
+    # same `entries()` the list shows, never a separate index that could
+    # disagree with it.
+    from PyQt6.QtWidgets import QLineEdit
+
+    search_y = 176
+    search = QLineEdit(page)
+    search.setGeometry(tokens.S5, search_y, tokens.CONTENT_W, 34)
+    search.setPlaceholderText(_t("ui.page.memory.search"))
+    search.setStyleSheet(
+        f"QLineEdit{{background:{palette['card']};border:1px solid {palette['line']};"
+        f"border-radius:17px;padding:0 30px;color:{palette['text']};"
+        f"font-size:{tokens.BODY}px;}}")
+    search.textChanged.connect(
+        lambda text: _set_memory_query(panel, text))
+    panel._labels["mem_search"] = search
+    panel._labels["mem_search_glyph"] = _at(
+        page, QLabel, tokens.S5 + 10, search_y + 9, 16, 16, "")
+
+    # The column starts under the search pill and ends above the footnote.
+    list_top = search_y + 34 + tokens.S2
+    list_height = tokens.PANEL_H - tokens.ACTION_H - list_top - tokens.S4
     viewport, column = components.scroll_list(
         page, x=tokens.S5, y=list_top,
         width=tokens.CONTENT_W, height=list_height)
     panel._labels["mem_list"] = viewport
+
+    # THE ARTBOARD'S FOOTNOTE, above the action band: where the memory lives.
+    panel._labels["mem_foot"] = _at(page, QLabel, tokens.S5,
+                                    tokens.PANEL_H - tokens.ACTION_H - tokens.S4,
+                                    tokens.CONTENT_W, 14, "")
 
     # The action band: the divider, then two pills. Sizes from tokens, so the
     # pill height and the divider's inset cannot drift from the rest of the app.
@@ -211,10 +257,12 @@ def populate_memory(panel) -> None:
     every entry gets a card, and the column scrolls. Six is how many are
     visible; it is not how many exist.
     """
+    from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QPushButton,
                                  QVBoxLayout, QWidget)
 
     from ui import components, tokens
+    from ui.command_paint import relative_time
     from ui.tray_panel_model import _t
 
     column = getattr(panel, "_memory_column", None)
@@ -233,11 +281,23 @@ def populate_memory(panel) -> None:
     palette = PALETTES[getattr(panel, "_theme", "dark")]
     rows = entries()
 
+    # THE SEARCH PILL FILTERS THE STORE ITSELF, at paint time: the list and
+    # the filter read the same `entries()`, so what matches is exactly what
+    # is stored — never a cached index that could drift from the list.
+    query = memory_query(panel)
+    if query:
+        rows = [row for row in rows
+                if query in f"{row.category} {row.key} {row.value}".lower()]
+
     if not rows:
         # AN EMPTY STORE GETS A CARD, NOT A BLANK PAGE. The artboard draws six
         # cards whether or not there is anything in them; an empty list is a
-        # fact to state, not a reason to render an empty section.
-        empty = QLabel(_t("ui.page.memory.empty_row"))
+        # fact to state, not a reason to render an empty section. An empty
+        # RESULT (a query with no match) says so, in the query's own words.
+        if query:
+            empty = QLabel(_t("ui.page.memory.search.empty", query=query))
+        else:
+            empty = QLabel(_t("ui.page.memory.empty_row"))
         empty.setStyleSheet(
             f"color:{palette['muted']};font-size:{tokens.META}px;"
             f"background:{palette['card']};border-radius:{tokens.R_CARD}px;"
@@ -261,17 +321,46 @@ def populate_memory(panel) -> None:
         text_column.setContentsMargins(0, 0, 0, 0)
         text_column.setSpacing(tokens.S1)
 
+        # THE ARTBOARD'S CATEGORY CHIP, then the key: the category word the
+        # store uses (Preferences, People…), in the chip the artboard draws.
+        head = QWidget(card)
+        head_layout = QHBoxLayout(head)
+        head_layout.setContentsMargins(0, 0, 0, 0)
+        head_layout.setSpacing(tokens.S2)
+        chip = QLabel(_t(f"ui.page.memory.cat.{row.category}"))
+        chip.setStyleSheet(
+            f"color:{palette['muted']};font-size:{tokens.META}px;"
+            f"background:{palette['card']};border:1px solid {palette['line']};"
+            f"border-radius:8px;padding:1px 8px;")
+        head_layout.addWidget(chip, 0)
         key = QLabel(str(row.key or ""))
         key.setStyleSheet(f"color:{palette['muted']};"
                           f"font-size:{tokens.META}px;")
+        head_layout.addWidget(key, 1)
+        text_column.addWidget(head)
         value = QLabel(str(row.value or ""))
         value.setStyleSheet(f"color:{palette['text']};"
                             f"font-size:{tokens.CARD_TITLE}px;"
                             f"font-weight:{tokens.WEIGHT_LABEL};")
         value.setWordWrap(True)
-        text_column.addWidget(key)
         text_column.addWidget(value)
         card_layout.addWidget(text, 1)
+
+        # THE ARTBOARD'S TWO SMALL ICONS: the clock is the real "updated"
+        # stamp the store keeps (shown as words, because a stamp is a fact);
+        # the document is the open-detail control beside it.
+        side = QWidget(card)
+        side_layout = QVBoxLayout(side)
+        side_layout.setContentsMargins(0, tokens.S4, 0, tokens.S4)
+        side_layout.setSpacing(tokens.S1)
+        when = relative_time(row.updated)
+        if when:
+            stamp = QLabel(_t("ui.page.memory.updated", when=when))
+            stamp.setStyleSheet(f"color:{palette['muted']};"
+                                f"font-size:{tokens.META}px;")
+            stamp.setAlignment(Qt.AlignmentFlag.AlignRight)
+            side_layout.addWidget(stamp)
+        side_layout.addStretch(1)
 
         # The cross keeps the row's IDENTITY, not its index: `i=index` would
         # bind to the position, and the list re-sorts on every read.
@@ -283,7 +372,8 @@ def populate_memory(panel) -> None:
         forget.clicked.connect(
             lambda _checked=False, cat=row.category, k=row.key: panel._call(
                 "memory_open_id", cat, k))
-        card_layout.addWidget(forget, 0)
+        side_layout.addWidget(forget, 0, Qt.AlignmentFlag.AlignRight)
+        card_layout.addWidget(side, 0)
 
         column.addWidget(card)
 

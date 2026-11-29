@@ -151,6 +151,17 @@ select = ["F", "E9", "B006", "S110"]
 # a fake, not of deciding an outcome for the user.
 "tests/test_logbook.py" = ["S110"]
 "ui/command_paint.py" = ["S110"]
+# The three widget-surface files keep ONE deliberate broad pass each: a
+# decorative fallback that must survive a broken environment (a glyph the
+# stub cannot rasterise, a pixmap the offscreen platform will not draw,
+# history's best-effort tail). Logging there would put a line in the user's
+# face for a missing decoration; the surfaces already report what matters.
+"ui/pages_paint.py" = ["S110"]
+"ui/plugin_panel.py" = ["S110"]
+"ui/plugin_permission.py" = ["S110"]
+"ui/history_panel.py" = ["S110"]
+"ui/tray_keyboard.py" = ["S110"]
+"ui/voice_paint.py" = ["S110"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

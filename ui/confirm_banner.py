@@ -163,13 +163,11 @@ class ConfirmBanner(_HudOverlay):
         # silently draws nothing — `ASSUMPTIONS` A5 makes that bar load-bearing
         # ("bahaya dibedakan lewat bentuk: garis kiri 3 px"), so it is a real
         # widget pinned to the left edge instead of a hope about the renderer.
-        self.setStyleSheet(f"""
-            ConfirmBanner {{
-                background: {AMBER_BG};
-                border: 1px solid {AMBER};
-                border-radius: 16px;
-            }}
-        """)
+        self._base_style = f"""
+            ConfirmBanner {{ background: {AMBER_BG};
+                border: 1px solid {AMBER}; border-radius: 16px; }}
+        """
+        self.setStyleSheet(self._base_style)
         self.setFixedWidth(self._OW)
 
         self._risk_bar = QWidget(self)
@@ -188,6 +186,7 @@ class ConfirmBanner(_HudOverlay):
         hdr.setFont(QFont(FONT, 10, QFont.Weight.DemiBold))
         hdr.setStyleSheet(f"color: {AMBER}; background: transparent;")
         lay.addWidget(hdr)
+        self._heading = hdr
 
         ttl = QLabel(title)
         ttl.setTextFormat(Qt.TextFormat.PlainText)
@@ -275,9 +274,112 @@ class ConfirmBanner(_HudOverlay):
         """)
         no.clicked.connect(lambda: self.answered.emit(False))
         row.addWidget(no)
+        self._yes_button = yes
+        self._no_button = no
         self._confirm_button = yes
         self._cancel_button = no
         lay.addLayout(row)
+
+        # ── BOARD 20'S TWO-STAGE GATE (risky only) ─────────────────────────
+        # Two rows: "Langkah 1 · Periksa" ("Saya sudah membaca — lanjut"),
+        # then "Langkah 2 · Konfirmasi" — a red pill DISABLED until stage 1 is
+        # pressed, the TTL countdown and Batal. The acknowledgement is real:
+        # a stray Enter or a skimmed dialog confirms nothing. Toggled by
+        # `set_level`; medium stays the single-stage banner it always was.
+        self._risk_pill = QLabel(_t("ui.confirm.risky_pill"))
+        self._risk_pill.setFont(QFont(FONT, 9, QFont.Weight.DemiBold))
+        self._risk_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._risk_pill.setVisible(False)
+        # `indexOf` can answer None on a stub layout; the pill must still get
+        # into the layout, so insert when the index is real and append if not.
+        at = lay.indexOf(hdr)
+        if isinstance(at, int) and at >= 0:
+            lay.insertWidget(at + 1, self._risk_pill)
+        else:
+            lay.addWidget(self._risk_pill)
+
+        stage1_row = QHBoxLayout(); stage1_row.setSpacing(8)
+        self._stage1_label = QLabel(_t("ui.confirm.stage1_label"))
+        self._stage1_label.setFont(QFont(FONT, 9))
+        self._stage1_label.setStyleSheet(f"color: {MUTED}; background: transparent;")
+        stage1_row.addWidget(self._stage1_label)
+        self._stage1_button = QPushButton(_t("ui.confirm.stage1_button"))
+        self._stage1_button.setFixedHeight(40)
+        self._stage1_button.setMinimumWidth(220)
+        self._stage1_button.setFont(QFont(FONT, 9, QFont.Weight.DemiBold))
+        self._stage1_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._stage1_button.setStyleSheet(f"""
+            QPushButton {{ background: {AMBER}; color: {BASE};
+                border: 1px solid {AMBER}; border-radius: 20px; }}
+            QPushButton:hover {{ background: #FFB944; border-color: #FFB944; }}
+            QPushButton:focus {{ border: 1px solid {TEXT}; }}
+            QPushButton:disabled {{ color: {TEXT}; background: transparent; }}
+        """)
+        self._stage1_button.clicked.connect(self._acknowledge_stage1)
+        stage1_row.addWidget(self._stage1_button)
+        stage1_row.addStretch(1)
+        lay.addLayout(stage1_row)
+
+        stage2_row = QHBoxLayout(); stage2_row.setSpacing(8)
+        self._stage2_label = QLabel(_t("ui.confirm.stage2_label"))
+        self._stage2_label.setFont(QFont(FONT, 9))
+        self._stage2_label.setStyleSheet(f"color: {MUTED}; background: transparent;")
+        stage2_row.addWidget(self._stage2_label)
+        self._stage2_confirm = QPushButton(_t("ui.confirm.stage2_button"))
+        self._stage2_confirm.setFixedHeight(40)
+        self._stage2_confirm.setMinimumWidth(200)
+        self._stage2_confirm.setFont(QFont(FONT, 9, QFont.Weight.DemiBold))
+        self._stage2_confirm.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._stage2_confirm.setEnabled(False)
+        self._stage2_confirm.setStyleSheet(f"""
+            QPushButton {{ background: #D6342C; color: {TEXT};
+                border: 1px solid #D6342C; border-radius: 20px; }}
+            QPushButton:disabled {{ color: {MUTED}; background: transparent;
+                border: 1px solid {LINE_ACC}; }}
+            QPushButton:focus {{ border: 1px solid {TEXT}; }}
+        """)
+        self._stage2_confirm.clicked.connect(lambda: self.answered.emit(True))
+        stage2_row.addWidget(self._stage2_confirm)
+        # The countdown is the gate's own TTL, read from core/confirm — the
+        # number on screen and the expiry that will actually fire are one
+        # number, not two.
+        self._countdown = QLabel("")
+        self._countdown.setFont(QFont(FONT, 9))
+        self._countdown.setStyleSheet(f"color: {MUTED}; background: transparent;")
+        stage2_row.addWidget(self._countdown)
+        self._stage2_cancel = QPushButton(_t("ui.cancel"))
+        self._stage2_cancel.setFixedHeight(40)
+        self._stage2_cancel.setMinimumWidth(110)
+        self._stage2_cancel.setFont(QFont(FONT, 9))
+        self._stage2_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._stage2_cancel.setStyleSheet(f"""
+            QPushButton {{ background: transparent; color: {TEXT};
+                border: 1px solid {LINE_ACC}; border-radius: 20px; }}
+            QPushButton:hover {{ background: {PANEL}; border-color: {TEXT}; }}
+            QPushButton:focus {{ border: 1px solid {TEXT}; }}
+        """)
+        self._stage2_cancel.clicked.connect(lambda: self.answered.emit(False))
+        stage2_row.addWidget(self._stage2_cancel)
+        stage2_row.addStretch(1)
+        lay.addLayout(stage2_row)
+
+        for widget in (self._stage1_label, self._stage1_button,
+                       self._stage2_label, self._stage2_confirm,
+                       self._countdown, self._stage2_cancel):
+            widget.setVisible(False)
+        self._stage_rows = (stage1_row, stage2_row)
+        self._level = "medium"
+        self._token = ""
+        # A one-second heartbeat while the risky gate is up; stopped otherwise.
+        from PyQt6.QtCore import QTimer as _QTimer
+        self._countdown_timer = _QTimer(self)
+        self._countdown_timer.setInterval(1000)
+        self._countdown_timer.timeout.connect(self._tick_countdown)
+
+        self._risky_style = f"""
+            ConfirmBanner {{ background: {AMBER_BG};
+                border: 1px solid #D6342C; border-radius: 16px; }}
+        """
 
         # ── "Enter · Esc" ───────────────────────────────────────────────────
         # In the artboard's corner, right-aligned, monospace — a keyboard
@@ -326,6 +428,86 @@ class ConfirmBanner(_HudOverlay):
             handler(event)
         else:
             event.ignore()
+
+    def set_level(self, level: str) -> None:
+        """Draw the gate's shape for the parked request's risk level.
+
+        "medium" keeps the single amber row — a None or unknown level lands
+        here too, because a gate that mistook an unfamiliar level for a
+        lighter one would arm itself. "risky" is board 20's two-stage dialog:
+        red border, BERISIKO pill, a stage-2 confirm that CANNOT answer until
+        stage 1 is acknowledged. Focus stays on Batal — an unread Enter
+        confirms nothing.
+        """
+        risky = str(level or "medium").lower() == "risky"
+        self._level = str(level or "medium")
+        self._heading.setVisible(not risky)
+        self._risk_pill.setVisible(risky)
+        self.setStyleSheet(self._risky_style if risky else self._base_style)
+        for widget in (self._yes_button, self._no_button,
+                       self._stage1_label, self._stage1_button,
+                       self._stage2_label, self._stage2_confirm,
+                       self._countdown, self._stage2_cancel):
+            widget.setVisible(False)
+        if risky:
+            self._yes_button.setVisible(False)
+            self._no_button.setVisible(False)
+            for widget in (self._stage1_label, self._stage1_button,
+                           self._stage2_label, self._stage2_confirm,
+                           self._countdown, self._stage2_cancel):
+                widget.setVisible(True)
+            self._stage2_confirm.setEnabled(False)
+            self._stage1_button.setEnabled(True)
+            self._stage1_button.setText(_t("ui.confirm.stage1_button"))
+            self._confirm_button = self._stage2_confirm
+            self._cancel_button = self._stage2_cancel
+            self._tick_countdown()
+            self._countdown_timer.start()
+            self._stage2_cancel.setDefault(True)
+            self._stage2_cancel.setFocus()
+        else:
+            self._yes_button.setVisible(True)
+            self._no_button.setVisible(True)
+            self._confirm_button = self._yes_button
+            self._cancel_button = self._no_button
+            self._countdown_timer.stop()
+            self._countdown.setText("")
+            self._no_button.setDefault(True)
+            self._no_button.setFocus()
+        self.adjustSize()
+
+    def _acknowledge_stage1(self) -> None:
+        """Stage 1 pressed: the reading happened, so stage 2 may arm. The pill
+        becomes a disabled "Sudah dibaca" — the state stays on screen, since a
+        button that vanishes after one press reads as a bug.
+        """
+        if self._level != "risky":
+            return
+        self._stage2_confirm.setEnabled(True)
+        self._stage1_button.setEnabled(False)
+        self._stage1_button.setText(_t("ui.confirm.stage1_done"))
+        self._stage2_confirm.setFocus()
+
+    def set_token(self, token: str) -> None:
+        """The pending token the countdown reads; empty on a reused banner."""
+        self._token = str(token or "")
+        self._tick_countdown()
+
+    def _tick_countdown(self) -> None:
+        """One countdown step: the seconds `core.confirm` will actually honour."""
+        from core import confirm
+        if self._level != "risky" or not self._token:
+            self._countdown.setText("")
+            return
+        self._countdown.setText(
+            _t("ui.confirm.seconds_left", n=confirm.remaining_seconds(self._token)))
+
+    def hideEvent(self, event):                     # noqa: N802 — Qt's name
+        """The gate is gone; the heartbeat has nothing left to read."""
+        self._countdown_timer.stop()
+        handler = getattr(super(), "hideEvent", None)
+        if callable(handler):
+            handler(event)
 
     def set_origin(self, when: str = "", source: str | None = None) -> None:
         """The caption under "ASAL PERMINTAAN": who asked, when, and whether it

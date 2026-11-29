@@ -149,22 +149,6 @@ def _memory_count() -> dict:
         return {"count": 0}
 
 
-def _routine_count() -> dict:
-    """Board 11's "N rutinitas aktif" — the same list the page draws.
-
-    The count is of enabled stored rows, not all routines including paused ones.
-    """
-    try:
-        from ui import pages_people
-
-        rows = pages_people.routines()
-        count = (_t("ui.page.routines.unknown_count") if rows is None
-                 else sum(bool(row.get("on")) for row in rows))
-        return {"count": count}
-    except Exception:                                    # noqa: BLE001
-        return {"count": _t("ui.page.routines.unknown_count")}
-
-
 def _plugin_count() -> dict:
     """A snapshot has no registry; the live plugin page supplies its own count."""
     return {"on": "?", "total": "?"}
@@ -176,7 +160,6 @@ def _plugin_count() -> dict:
 # itself in its first two lines.
 _COUNTED_SUBTITLES = {
     "ui.page.memory.subtitle": _memory_count,
-    "ui.page.routines.subtitle": _routine_count,
     "ui.page.plugins.subtitle": _plugin_count,
 }
 
@@ -299,6 +282,8 @@ class Snapshot:
         _title, sub = PAGE_TITLES.get(self.page, PAGE_TITLES["main"])
         if sub == "ui.panel.history.subtitle":
             return self.history_subtitle
+        if sub == "ui.page.routines.subtitle":
+            return self.routines_subtitle
         if sub in _COUNTED_SUBTITLES:
             return _t(sub, **_COUNTED_SUBTITLES[sub]())
         if sub is not None:
@@ -336,6 +321,23 @@ class Snapshot:
             return _t("ui.panel.history.unavailable")
         undoable = sum(1 for row in self.history if row.get("undoable"))
         return _t("ui.panel.history.subtitle", count=undoable)
+
+    @property
+    def routines_subtitle(self) -> str:
+        """Board 11's own two numbers: how many routines, how many scheduled.
+
+        The artboard says "2 rutinitas, 1 dijadwalkan" — a TOTAL and an ENABLED
+        count, which is two reads of one store, not one count formatted. An
+        unreadable store says so instead of pretending to count.
+        """
+        from ui import pages_people
+
+        rows = _safe(pages_people.routines, None)
+        if rows is None:
+            return _t("ui.page.routines.count_unknown")
+        scheduled = sum(bool(row.get("on")) for row in rows)
+        return _t("ui.page.routines.count_line", count=len(rows),
+                  scheduled=scheduled)
 
 
 def _safe(call, default):
@@ -388,23 +390,23 @@ def _history() -> tuple | None:
 
 
 def _audit() -> tuple:
-    """The last three audit lines, oldest first, as board 08a draws them.
+    """Board 13's audit rows, newest first, as (when, tool, outcome).
 
-    `entries()` returns dicts, newest last. The board puts the newest at the
-    TOP of its little table, so the order is reversed here once, deliberately.
+    The artboard draws each action as its own row — tool, status word, clock —
+    so the model hands the painter STRUCTURED rows and the status word is
+    translated at paint time. `entries()` is newest last; the board reads top
+    down, so the order is reversed here once, deliberately.
     """
     from core import audit_log
 
-    entries = _safe(lambda: audit_log.shared().entries(3), ()) or ()
-    lines = []
+    entries = _safe(lambda: audit_log.shared().entries(4), ()) or ()
+    rows = []
     for item in entries:
-        when = str(item.get("at") or item.get("time") or "")[11:19]
+        when = str(item.get("at") or item.get("time") or "")[11:16].replace(":", ".")
         tool = str(item.get("tool") or "?")
         outcome = str(item.get("outcome") or "")
-        detail = str(item.get("detail") or "")
-        text = " · ".join(part for part in (tool, outcome, detail) if part)
-        lines.append(f"{when}  {text}".strip())
-    return tuple(reversed(lines))
+        rows.append((when, tool, outcome))
+    return tuple(reversed(rows))
 
 
 def _transcript() -> tuple:

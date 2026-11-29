@@ -50,7 +50,16 @@ labels[0].setFocus(); app.processEvents()
 assert labels[0].hasFocus()
 QTest.keyClick(labels[0], Qt.Key.Key_Escape); app.processEvents()
 assert not bar.is_open
-bar.open(); bar.set_rows([]); app.processEvents()
+bar.open(); app.processEvents()
+# The reopen starts a SECOND async audit read; wait for it to land before
+# clearing, or its rows arrive after set_rows([]) and re-show the labels —
+# a race, not a dishonest empty state.
+end = time.monotonic() + 5
+while bar._audit_running and time.monotonic() < end:
+    app.processEvents(); QTest.qWait(10)
+assert not bar._audit_running
+app.processEvents()
+bar.set_rows([]); app.processEvents()
 assert all(not label.isVisible() for label in labels)
 bar.close()
 '''

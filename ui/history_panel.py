@@ -50,7 +50,9 @@ def build_history(panel, page) -> None:
         row.setTextFormat(Qt.TextFormat.PlainText)
         panel._labels[f'transcript:{index}'] = row
     # ── undo cards (identity-safe, worker callback) ──────────────────
-    for index in range(4):
+    # TWO cards, not four: board 13 gives the audit rows the column's lower
+    # half, and pagination reaches the rest of the undo stack.
+    for index in range(2):
         y = 320 + index * 50
         panel._labels[f'history_card:{index}'] = _at(page, QLabel, 24, y, 412, 42, '')
         dot = _at(page, QLabel, 40, y + 14, 10, 10, '')
@@ -63,21 +65,32 @@ def build_history(panel, page) -> None:
         button.setGeometry(320, y + 10, 100, 24)
         button.clicked.connect(lambda _checked=False: undo_clicked(panel))
         panel._buttons[f'undo:{index}'] = button
-    panel._labels['history_page'] = _at(page, QLabel, 112, 516, 230, 20, '')
+    panel._labels['history_page'] = _at(page, QLabel, 112, 416, 230, 20, '')
     def move_page(delta):
         panel._history_page = getattr(panel, '_history_page', 0) + delta
         panel.refresh()
     for key, x, delta in (('prev', 24, -1), ('next', 352, 1)):
         button = QPushButton('', page)
-        button.setGeometry(x, 514, 84, 24)
+        button.setGeometry(x, 414, 84, 24)
         button.clicked.connect(lambda _checked=False, d=delta: move_page(d))
         panel._buttons[f'history_{key}'] = button
-    panel._labels['audit_header'] = _at(page, QLabel, 24, 542, 300, 14, '')
-    panel._labels['audit_card'] = _at(page, QLabel, 24, 560, 412, 40, '')
-    audit = _at(page, QLabel, 40, 566, 380, 36, '')
-    audit.setTextFormat(Qt.TextFormat.PlainText)
-    audit.setWordWrap(True)
-    panel._labels['audit'] = audit
+    # ── board 13's action rows: the audit log, one row per action ────
+    # The artboard's four rows are AUDIT entries (tool — status ● clock),
+    # not undo entries; the undo stack keeps its own two cards above, with
+    # pagination reaching the rest. A row is drawn from a real audit record
+    # or not at all — no filler row that looks like activity.
+    panel._labels['audit_header'] = _at(page, QLabel, 24, 444, 300, 14, '')
+    for index in range(4):
+        y = 460 + index * 24
+        panel._labels[f'audit_row:{index}'] = _at(page, QLabel, 24, y, 412, 24, '')
+        dot = _at(page, QLabel, 40, y + 8, 8, 8, '')
+        panel._labels[f'audit_dot:{index}'] = dot
+        text = _at(page, QLabel, 60, y + 4, 250, 16, '')
+        text.setTextFormat(Qt.TextFormat.PlainText)
+        panel._labels[f'audit_text:{index}'] = text
+        when = _at(page, QLabel, 322, y + 4, 98, 16, '')
+        when.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        panel._labels[f'audit_when:{index}'] = when
     status = _at(page, QLabel, 24, 604, 412, 22, '')
     status.setTextFormat(Qt.TextFormat.PlainText)
     status.setWordWrap(True)
@@ -268,17 +281,17 @@ def paint_history(panel, snap) -> None:
     labels, buttons = panel._labels, panel._buttons
     rows = list(snap.history)
     panel._history_all_tokens = tuple(row.get('token') for row in rows)
-    pages = max(1, (len(rows) + 3) // 4)
+    pages = max(1, (len(rows) + 1) // 2)
     page = max(0, min(getattr(panel, '_history_page', 0), pages - 1))
     panel._history_page = page
-    visible = rows[page * 4:page * 4 + 4]
+    visible = rows[page * 2:page * 2 + 2]
     panel._history_visible_token = visible[0].get('token') if page == 0 and visible else None
     pal = PALETTES[panel._theme]
     labels['history_count'].setText(snap.history_subtitle)
     # R19: summary card + searchable, filtered transcript timeline.
     _paint_summary(panel, snap, pal)
     _paint_transcript(panel, snap, pal)
-    for index in range(4):
+    for index in range(2):
         row = visible[index] if index < len(visible) else None
         show_card = row is not None or (not rows and index == 0)
         for part in ('history_card', 'history', 'history_meta'):
@@ -330,9 +343,36 @@ def paint_history(panel, snap) -> None:
             f"background:{pal['card']};color:{pal['muted']};"
             f"border:1px solid {pal['line']};border-radius:8px;")
     labels['audit_header'].setText(_t('ui.panel.history.recent_audit'))
-    labels['audit_card'].setStyleSheet(
-        f"background:{pal['card']};border:1px solid {pal['line']};border-radius:12px;")
-    labels['audit'].setText('\n'.join(snap.audit) or _t('ui.panel.audit.empty'))
+    # Board 13's action rows: one row per audit record, newest first — tool,
+    # status word, clock. The dot carries the outcome colour; an outcome the
+    # page has no word for prints as itself rather than being smothered.
+    outcome_dots = {
+        'done': pal['accent'], 'allowed': pal['accent'], 'run': pal['accent'],
+        'requested': pal['amber'], 'awaiting': pal['amber'], 'held': pal['amber'],
+        'failed': pal['red'], 'denied': pal['red'], 'expired': pal['muted'],
+        'unverified': pal['muted'],
+    }
+    audit_rows = getattr(snap, 'audit', ()) or ()
+    for index in range(4):
+        row = audit_rows[index] if index < len(audit_rows) else None
+        show_row = row is not None or (not audit_rows and index == 0)
+        labels[f'audit_row:{index}'].setStyleSheet(
+            f"background:{pal['card']};border-radius:12px;")
+        labels[f'audit_row:{index}'].setVisible(show_row)
+        labels[f'audit_dot:{index}'].setVisible(row is not None)
+        labels[f'audit_text:{index}'].setVisible(show_row)
+        labels[f'audit_when:{index}'].setVisible(show_row)
+        if row is None:
+            labels[f'audit_text:{index}'].setText(
+                _t('ui.panel.audit.empty') if (not audit_rows and index == 0) else '')
+            labels[f'audit_when:{index}'].setText('')
+            continue
+        when, tool, outcome = row
+        labels[f'audit_text:{index}'].setText(
+            f"{tool} — {_t(f'ui.panel.history.outcome.{outcome}') if outcome else ''}".rstrip(' —'))
+        labels[f'audit_when:{index}'].setText(when)
+        labels[f'audit_dot:{index}'].setStyleSheet(
+            f"background:{outcome_dots.get(outcome, pal['muted'])};border-radius:4px;")
     labels['history_status'].setText(getattr(panel, '_history_status', ''))
     buttons['export'].setText(_t('ui.panel.history.export_undo'))
     buttons['clear'].setText(_t('ui.panel.history.clear_undo'))

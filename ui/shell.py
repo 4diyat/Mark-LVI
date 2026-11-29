@@ -270,9 +270,8 @@ class AmbientShell:
 
         ON THE QT THREAD, ALWAYS — and this docstring used to claim otherwise.
             `main.py` calls this from the asyncio runner thread: 17 call sites,
-            including the microphone recovery loop every two seconds. The
-            module docstring said "the ones that touch a widget hand off to Qt
-            themselves", and this one did not — it called `QSystemTrayIcon`,
+            including the microphone recovery loop every two seconds. It said
+            "the ones that touch a widget hand off to Qt themselves", and called
             `QWidget` and the orb's `_repaint()` straight from that thread.
 
             Qt has one event dispatcher and it is not re-entrant across
@@ -288,7 +287,9 @@ class AmbientShell:
         word = str(state or "").strip().upper() or "INITIALISING"
         with self._state_lock:
             self._state = word
-        run_on_qt_thread(self._ui_thread_id, lambda: self._apply_state(self._state))
+        # THE WORD ITSELF crosses, not a re-read of the attribute: the lambda
+        # runs later on the Qt thread; `word` is what the lock sanitised above.
+        run_on_qt_thread(self._ui_thread_id, lambda: self._apply_state(word))
         # Notification policy is thread-safe and consults config each call;
         # it does not touch a widget, so it needs no queue.
         from ui.notify_bridge import announce

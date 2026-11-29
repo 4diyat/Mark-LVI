@@ -13,14 +13,26 @@ import pytest
 
 from tests.qtstub import fresh_ui, restore_ui
 
-_SAVED = fresh_ui()
-
-from ui.hud_orb import OrbCore  # noqa: E402
-from ui.voice_orb import audio, set_reduced_motion  # noqa: E402
+_SAVED = None
 
 
-@pytest.fixture(autouse=True)
-def _restore_qt():
+@pytest.fixture(scope="module", autouse=True)
+def _stub_qt_session():
+    """The stub lives for THIS module's tests, not for the collection.
+
+    THE STUB MUST NOT BE INSTALLED AT MODULE LEVEL. Collection imports this
+    file before ANY test runs, so a stub installed there sits in sys.modules
+    under every test file alphabetically earlier — core.avatar bound a stub
+    QColor and numpy met None where a float should be, and eight avatar
+    tests failed for something they never did. Same window, same fix as
+    test_theme_contrast.
+    """
+    global _SAVED, OrbCore, audio, set_reduced_motion
+    _SAVED = fresh_ui()
+    from ui.hud_orb import OrbCore  # noqa: E402
+    from ui.voice_orb import audio, set_reduced_motion  # noqa: E402
+    globals().update(OrbCore=OrbCore, audio=audio,
+                     set_reduced_motion=set_reduced_motion)
     yield
     restore_ui(_SAVED)
 

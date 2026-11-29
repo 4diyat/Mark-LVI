@@ -16,41 +16,46 @@ WHY THE DECISION IS PURE
 
 THE FOUR STEPS, IN ORDER (R4: presence leads, because choosing how JARVIS is
 present is the first decision a user makes)
+    key       the API key, FIRST — the artboard's ladder reads
+              "1 Kunci · 2 Pilih mode · 3 Izin mikrofon · 4 Selesai". A True
+              decision records "a key was stored"; the key TEXT never enters
+              this module (it is written by the adapter straight to the config
+              file, and a UI flow object is no place for a secret).
     presence  the presence mode (active / focus / quiet). Picking one records
               the choice; this is the same `presence_mode` the tray segments
               drive, so the onboarding and the panel cannot disagree.
     mic       the microphone consent. `allow` records consent; `deny` skips it
               (a refusal is not the same as never being asked, but neither is
               a skip a stored consent — the summary says which).
-    verify    the voice verification. OPTIONAL: the verification surface is
-              not built yet (see R18), so this step can only be skipped —
-              answering True attempts the verification, which honestly fails
-              until the surface exists, and the step stays open. The summary
-              never calls a step verified that was not.
     done      the summary. It reads the record and states what was chosen.
+
+    VOICE VERIFICATION LEFT THE LADDER (board 20's ruling): it has its own
+    enrollment surface now, the artboard's four steps do not name it, and a
+    step that could only be skipped was one the ladder drew falsely. The
+    VERIFY constant stays for imports but is not a step any more.
 
 WHAT THIS DOES NOT DO
     It does not touch a store and it does not know the config file exists.
     `actions/onboarding.py` is the adapter that maps a recorded decision to
-    `pages_people.record_consent` and `presence_mode.set_mode`, and attempts
-    the voice verification. A pure model that already knew those would not be
-    testable without them, and would drift from them on the next change.
+    the config write, `pages_people.record_consent` and
+    `presence_mode.set_mode`. A pure model that already knew those would not
+    be testable without them, and would drift from them on the next change.
 """
 from __future__ import annotations
 
-PRESENCE, MIC, VERIFY, DONE = "presence", "mic", "verify", "done"
+KEY, PRESENCE, MIC, VERIFY, DONE = "key", "presence", "mic", "verify", "done"
 
 # The ladder, in order. Frozen: the flow is the product's, not a setting.
-STEPS: tuple[str, ...] = (PRESENCE, MIC, VERIFY, DONE)
+STEPS: tuple[str, ...] = (KEY, PRESENCE, MIC, DONE)
 
 # A decision per step kind, so `answer()` can validate without knowing which
 # step it is being handed beyond its position.
 #   presence / done : presence wants a mode name; done is navigation.
-#   mic / verify     : a bool — True allows/attempts, False skips.
+#   key / mic       : a bool — True records done, False skips.
 _STEP_DECISION = {
+    KEY: "bool",
     PRESENCE: "str",
     MIC: "bool",
-    VERIFY: "bool",
     DONE: "any",
 }
 
@@ -83,7 +88,7 @@ class Onboarding:
 
     @classmethod
     def start(cls) -> "Onboarding":
-        """A fresh flow at the presence step, nothing decided."""
+        """A fresh flow at the key step, nothing decided."""
         return cls()
 
     @classmethod
@@ -161,7 +166,7 @@ class Onboarding:
         if kind == "str" and not isinstance(decision, str):
             raise OnboardingError(f"{step} needs a mode name, got {type(decision).__name__}")
 
-        if step in (MIC, VERIFY):
+        if step in (KEY, MIC):
             if decision:
                 done, skipped = frozenset(self._done | {step}), self._skipped
             else:
@@ -188,6 +193,9 @@ class Onboarding:
         is to be a readout of the record rather than a nicer story.
         """
         lines: list[str] = []
+        key = "stored" if self.is_done(KEY) else \
+              "skipped" if self.is_skipped(KEY) else "not asked"
+        lines.append(f"API key: {key}.")
         mic = "consented" if self.is_done(MIC) else \
               "skipped" if self.is_skipped(MIC) else "not asked"
         lines.append(f"Microphone: {mic}.")
@@ -195,9 +203,6 @@ class Onboarding:
             lines.append(f"Presence mode: {self._presence}.")
         else:
             lines.append("Presence mode: not chosen (the tray default stands).")
-        verify = "done" if self.is_done(VERIFY) else \
-                 "skipped" if self.is_skipped(VERIFY) else "not asked"
-        lines.append(f"Voice verification: {verify}.")
         lines.append(f"{self.decided_count()} of {self.total} steps done.")
         return lines
 

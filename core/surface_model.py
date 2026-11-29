@@ -34,6 +34,7 @@ WHAT IT DOES NOT DECIDE
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Mapping
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,13 @@ class MemoryEntry:
                 "value": self.value, "updated": self.updated}
 
 
+def _as_entries(rows) -> list[MemoryEntry]:
+    """The one dict→MemoryEntry conversion both load variants share."""
+    return [MemoryEntry(str(r.get("category") or ""), str(r.get("key") or ""),
+                        str(r.get("value") or ""), str(r.get("updated") or ""))
+            for r in rows]
+
+
 def load_memory_entries(*, strict: bool = False) -> list[MemoryEntry]:
     """The ONE load: every remembered fact, newest first. Never raises.
 
@@ -75,9 +83,27 @@ def load_memory_entries(*, strict: bool = False) -> list[MemoryEntry]:
     except Exception as e:                       # noqa: BLE001
         print(f"[JARVIS] Memori tidak terbaca — {type(e).__name__}: {e}")
         return []
-    return [MemoryEntry(str(r.get("category") or ""), str(r.get("key") or ""),
-                        str(r.get("value") or ""), str(r.get("updated") or ""))
-            for r in rows]
+    return _as_entries(rows)
+
+
+def load_memory_entries_with_error(*, strict: bool = False):
+    """The same ONE load, but a read failure comes back as a reported error.
+
+    `load_memory_entries` owes the panel silence: a page that cannot read the
+    store opens empty and lets the user move on. The desktop cannot take that
+    deal — it draws "Not available" and refuses clear-all on an UNREADABLE
+    store, because showing "0 memories" would claim a store that answered,
+    and the honesty rule covers counts too. Same `MemoryEntry` rows either
+    way, so both callers still hold the one row shape (R1).
+    """
+    try:
+        from memory import memory_manager
+
+        rows = list(memory_manager.all_entries_for_ui(strict=strict) or [])
+        return _as_entries(rows), None
+    except Exception as e:                       # noqa: BLE001
+        print(f"[JARVIS] Memori tidak terbaca — {type(e).__name__}: {e}")
+        return None, f"{type(e).__name__}: {e}"
 
 
 def forget_memory_entry(entry) -> bool:
@@ -88,14 +114,28 @@ def forget_memory_entry(entry) -> bool:
     one path, so neither can delete the wrong memory through a stale path.
 
     `entry` may be a `MemoryEntry` (the canonical model) or any row/pair the
-    detail route accepts; both resolve to the same `(category, key)`.
+    detail route accepts. A row that carries its own `value`/`updated` keeps
+    them — the unchanged check is about what the caller READ, and
+    `resolve_memory` collapses a row to bare identity. A bare pair or target
+    deletes by identity against the store's current value.
     """
     if isinstance(entry, MemoryEntry):
         row = entry.row
     else:
         from core.detail_route import resolve_memory
 
-        row = resolve_memory(entry).row
+        target = resolve_memory(entry)
+        carried = getattr(entry, "get", None)
+        if callable(carried) and entry.get("value") is not None:
+            row = dict(entry)                # the row the caller actually read
+        else:
+            row = None
+            for candidate in load_memory_entries():
+                if candidate.identity == target.identity:
+                    row = candidate.row
+                    break
+            if row is None:
+                row = {"category": target.category, "key": target.key}
     if not row.get("key"):
         return False
     try:

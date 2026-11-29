@@ -212,12 +212,15 @@ def record_consent(allowed: bool) -> bool:
 # ── Qt ───────────────────────────────────────────────────────────────────────
 
 def build_routines(panel, page) -> None:
-    """Board 11, transcribed from `b11()`: three 412x84 routine cards.
+    """Board 11, transcribed from the artboard: header row, three cards, builder.
 
-    THE STORE IS REAL NOW, so the page draws up to three routine cards from
-    `memory/routine_store.py` — each with its name, when, payload, a pause
-    toggle and a delete button. The builder stores an explicit daily time and
-    command; pagination reaches additional rows. Suggestions are unavailable.
+    THE STORE IS REAL, so the page draws up to three routine cards from
+    `memory/routine_store.py` — name, when, payload, a pause toggle and a
+    delete button, plus the artboard's status pill (Aktif / Nonaktif sementara).
+    The builder is the artboard's ONE schedule line: a phrase the parser can
+    read, a comma, then the command. Its live preview shows how the phrase was
+    parsed BEFORE anything is saved — "pratinjau dulu, simpan kemudian".
+    Suggestions are absent (no engine exists); the section is not drawn.
     """
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QLabel, QLineEdit, QPushButton
@@ -233,56 +236,70 @@ def build_routines(panel, page) -> None:
             panel._call(action, ids[index], *args)
         panel.refresh()  # also undo a checked state if the action failed
 
-    # Three routine cards at pitch 96 from y=84, each 412x84. Toggle at
-    # (378, y+30); a delete button sits left of it at (320, y+30).
+    # The header's primary button: it focuses the builder — the only honest
+    # thing a "create" affordance can do when creating is a form below.
+    new = QPushButton("", page)
+    new.setGeometry(282, 20, 154, 36)
+    new.setObjectName("rt_new")
+    new.clicked.connect(lambda: panel._inputs["rt_builder_edit"].setFocus())
+    panel._buttons["rt_new"] = new
+
+    # Three routine cards at pitch 96 from y=84, each 412x84. The status pill
+    # rides the name row's right end; the toggle and delete sit under it.
     for index in range(3):
         y = 84 + index * 96
         panel._labels[f"rt_card:{index}"] = _at(page, QLabel, 24, y, 412, 84, "")
-        panel._labels[f"rt_name:{index}"] = _at(page, QLabel, 44, y + 18, 260, 20, "")
+        panel._labels[f"rt_name:{index}"] = _at(page, QLabel, 44, y + 18, 240, 20, "")
         panel._labels[f"rt_when:{index}"] = _at(page, QLabel, 44, y + 40, 260, 16, "")
         panel._labels[f"rt_what:{index}"] = _at(page, QLabel, 44, y + 58, 260, 16, "")
         for part in ("name", "when", "what"):
             panel._labels[f"rt_{part}:{index}"].setTextFormat(Qt.TextFormat.PlainText)
+        panel._labels[f"rt_pill:{index}"] = _at(page, QLabel, 292, y + 16, 126, 22, "")
+        pill = panel._labels[f"rt_pill:{index}"]
+        pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
         toggle = QPushButton("", page)
-        toggle.setGeometry(378, y + 30, 40, 22)
+        toggle.setGeometry(378, y + 46, 40, 22)
         toggle.setObjectName(f"rt_toggle:{index}")
         toggle.clicked.connect(lambda checked=False, i=index:
                                routine_action("routine_toggle", i, checked))
         panel._buttons[f"rt_toggle:{index}"] = toggle
         delete = QPushButton("", page)
-        delete.setGeometry(320, y + 30, 40, 22)
+        delete.setGeometry(326, y + 46, 40, 22)
         delete.setObjectName(f"rt_delete:{index}")
         delete.clicked.connect(lambda _c=False, i=index: routine_action("routine_delete", i))
         panel._buttons[f"rt_delete:{index}"] = delete
 
-    # A deliberately narrow schedule: local HH:MM every day, plus the
-    # actual command. No natural-language interpretation or guessed weekdays.
+    # THE BUILDER: one line for the whole phrase — schedule, comma, command.
     panel._labels["rt_builder_label"] = _at(page, QLabel, 24, 366, 412, 18, "")
     edit = QLineEdit(page)
-    edit.setGeometry(24, 388, 106, 30)
+    edit.setGeometry(24, 388, 412, 34)
     edit.setObjectName("rt_builder_edit")
     panel._inputs["rt_builder_edit"] = edit
-    command = QLineEdit(page)
-    command.setGeometry(138, 388, 208, 30)
-    command.setObjectName("rt_builder_command")
-    panel._inputs["rt_builder_command"] = command
-    create = QPushButton("", page)
-    create.setGeometry(354, 388, 82, 30)
-    create.setObjectName("rt_builder_create")
-    create.clicked.connect(lambda _c=False: panel._call("routine_create"))
-    panel._buttons["rt_builder_create"] = create
-    note = _at(page, QLabel, 24, 420, 412, 32, "")
-    note.setWordWrap(True)
-    panel._labels["rt_builder_note"] = note
+    # THE LIVE PREVIEW: what the parser read, shown before saving. Built here,
+    # filled by the painter on every paint — a phrase whose preview disagrees
+    # with what would be stored is exactly the bug this line prevents.
+    preview = _at(page, QLabel, 44, 428, 392, 18, "")
+    preview.setTextFormat(Qt.TextFormat.PlainText)
+    panel._labels["rt_preview"] = preview
+    save = QPushButton("", page)
+    save.setGeometry(24, 454, 120, 34)
+    save.setObjectName("rt_builder_save")
+    save.clicked.connect(lambda _c=False: panel._call("routine_create"))
+    panel._buttons["rt_builder_save"] = save
+    cancel = QPushButton("", page)
+    cancel.setGeometry(152, 454, 120, 34)
+    cancel.setObjectName("rt_builder_cancel")
+    cancel.clicked.connect(lambda: (
+        panel._inputs["rt_builder_edit"].clear(),
+        panel._labels["rt_builder_status"].setText("")))
+    panel._buttons["rt_builder_cancel"] = cancel
 
-    status = _at(page, QLabel, 24, 452, 412, 18, "")
+    status = _at(page, QLabel, 24, 494, 412, 18, "")
     status.setTextFormat(Qt.TextFormat.PlainText)
     panel._labels["rt_builder_status"] = status
-    edit.textChanged.connect(lambda _text: status.setText(""))
-    command.textChanged.connect(lambda _text: status.setText(""))
-    panel._labels["rt_suggest_header"] = _at(page, QLabel, 24, 478, 412, 18, "")
-    panel._labels["rt_suggest_note"] = _at(page, QLabel, 24, 498, 412, 30, "")
-    panel._labels["rt_suggest_note"].setWordWrap(True)
+    # Every keystroke re-runs the parse: the preview and the status line are
+    # the painter's output, so they must track the phrase as it is typed.
+    edit.textChanged.connect(lambda _text: (status.setText(""), panel.refresh()))
     panel._labels["rt_more"] = _at(page, QLabel, 112, 575, 230, 18, "")
     def move_page(delta):
         panel._routine_page = getattr(panel, "_routine_page", 0) + delta
@@ -429,6 +446,17 @@ def build_consent(panel, page) -> None:
     for index in range(3):
         panel._labels[f"cn_point:{index}"] = _at(
             page, QLabel, 50, 408 + index * 28, 372, 18, "")
+
+    # THE KEY STEP'S FIELD. Board 20's ladder opens with the API key; the
+    # field is built always, shown only on the key step, and its text goes
+    # straight through `save_api_keys` — the flow never holds the secret.
+    from PyQt6.QtWidgets import QLineEdit
+
+    cn_key = QLineEdit(page)
+    cn_key.setGeometry(24, 470, 412, 34)
+    cn_key.setObjectName("cn_key")
+    cn_key.setEchoMode(QLineEdit.EchoMode.Password)
+    panel._inputs["cn_key"] = cn_key
 
     # The consent toggle is the artboard's own (24, 520) 40x22 control. On the
     # presence step it is repurposed as the mode selector's readout; on the

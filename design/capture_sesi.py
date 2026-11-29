@@ -82,6 +82,32 @@ def capture(app, shell, manifest):
     panel = shell._panel
     pump(app, 300)
     grab(panel._window, "panel-main", manifest)
+    # THE PLUGINS PAGE NEEDS A REGISTRY TO HONESTLY DRAW. The capture boot has
+    # no plugin directory, so the page would say "tidak tersedia" — true, and
+    # useless for comparing against the artboard's cards. These rows are the
+    # shape `list_for_ui()` returns, versions and levels included; nothing
+    # here touches the real registry.
+    panel._actions["plugins_list"] = lambda: [
+        dict(name="code_editor", valid=True, enabled=True, permissions=[],
+             error="", description="Penyunting kode", version="1.4.0",
+             level="safe"),
+        dict(name="image_editor", valid=True, enabled=False, permissions=["files"],
+             error="", description="Penyunting gambar", version="2.1.0",
+             level="medium"),
+        dict(name="terminal-trading", valid=True, enabled=False,
+             permissions=["network", "files", "shell"], error="",
+             description="Papan perdagangan terminal", version="0.9.2",
+             level="risky"),
+        dict(name="ssh_manager", valid=True, enabled=False,
+             permissions=["network", "shell"], error="",
+             description="Manajer SSH", version="", level=""),
+        dict(name="security_camera", valid=True, enabled=False,
+             permissions=["input"], error="", description="Kamera keamanan",
+             version="1.0.0", level="safe"),
+        dict(name="visualize_data", valid=True, enabled=False,
+             permissions=["files"], error="", description="Visual data",
+             version="", level="safe"),
+    ]
     for key in PAGE_KEYS[1:]:
         if not panel.set_page(key):
             print(f"set_page({key!r}) DITOLAK; notes:", panel.notes)
@@ -100,6 +126,32 @@ def capture(app, shell, manifest):
     panel.set_theme("dark")
     for note in getattr(panel, "notes", ()) or ():
         print("CATATAN PANEL:", note)
+
+    # THE PERMISSION GATE (artboard-plugin-permission): the sheet is modal —
+    # confirm_enable_widget blocks in its own nested loop — so the grab is
+    # scheduled first and fires INSIDE that loop, then Cancel closes it and
+    # the nested loop returns. The row is the risky plugin already placed in
+    # the registry above (page 2), so the sheet shows the artboard's
+    # "berisiko" pill and three permission cards.
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QFrame, QPushButton
+
+    panel._plugin_page = 1
+    panel.set_page("plugins")
+    pump(app, 120)
+    repaint(panel, quiet=True)
+
+    def shoot_dialog():
+        frame = panel._window.findChild(QFrame, "plugin_gate_frame")
+        if frame is not None:
+            grab(frame, "plugin-permission-dialog", manifest)
+        cancel = panel._window.findChild(QPushButton, "plugin_gate_cancel")
+        if cancel is not None:
+            QTimer.singleShot(60, lambda: cancel.click())
+
+    QTimer.singleShot(400, shoot_dialog)
+    panel._buttons["pl_toggle:0"].click()
+    pump(app, 120)
 
 
 def main():

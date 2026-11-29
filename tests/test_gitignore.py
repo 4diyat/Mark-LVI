@@ -59,6 +59,7 @@ SAMPLE_FOR = {
     ".eggs/": ".eggs/x",
     # virtual environments
     ".venv/": ".venv/bin/python",
+    ".testvenv/": ".testvenv/bin/python",
     "venv/": "venv/bin/python",
     "env/": "env/bin/python",
     "ENV/": "ENV/bin/python",

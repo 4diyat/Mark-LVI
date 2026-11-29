@@ -23,13 +23,14 @@ panel = TrayPanel({})
 assert panel.open() and panel.set_page('routines')
 app.processEvents()
 assert panel._labels['title'].isVisible()
-assert panel._labels['subtitle'].text() == '0 enabled routines'
+assert panel._labels['subtitle'].text() == '0 routines, 0 scheduled'
 assert panel._labels['rt_card:0'].isVisible()
 assert not panel._labels['rt_card:1'].isVisible()
 assert not panel._labels['rt_card:2'].isVisible()
-assert panel._buttons['rt_builder_create'].isEnabled()
+assert panel._buttons['rt_builder_save'].isEnabled()
 assert panel._inputs['rt_builder_edit'].isEnabled()
-assert panel._buttons['rt_builder_create'].isVisible()
+assert panel._buttons['rt_builder_save'].isVisible()
+assert panel._buttons['rt_new'].isVisible()
 pages_people.routines = lambda: [
     {'name': 'one', 'when': '07:00', 'what': 'work', 'on': True},
     {'name': 'two', 'when': '08:00', 'what': 'work', 'on': False},
@@ -37,7 +38,9 @@ pages_people.routines = lambda: [
     {'name': 'four', 'when': '10:00', 'what': 'work', 'on': False},
 ]
 panel.refresh()
-assert panel._labels['subtitle'].text() == '2 enabled routines'
+assert panel._labels['subtitle'].text() == '4 routines, 2 scheduled'
+assert panel._labels['rt_pill:0'].text() == 'Active'
+assert panel._labels['rt_pill:1'].text() == 'Paused'
 assert panel._labels['rt_more'].text() == 'Page 1 / 2 · 4 routines'
 assert panel._labels['rt_card:1'].isVisible()
 assert not panel.notes, panel.notes
@@ -177,28 +180,37 @@ with tempfile.TemporaryDirectory() as tmp:
     shell._panel = panel
     assert panel.open() and panel.set_page('routines')
     app.processEvents()
-    time = panel._inputs['rt_builder_edit']
-    command = panel._inputs['rt_builder_command']
-    create = panel._buttons['rt_builder_create']
-    assert time.isVisible() and command.isVisible() and create.isEnabled()
-    time.setText('07:00')
-    QTest.mouseClick(create, Qt.MouseButton.LeftButton)
-    assert store.all() == [] and time.text() == '07:00'
+    edit = panel._inputs['rt_builder_edit']
+    save = panel._buttons['rt_builder_save']
+    preview = panel._labels['rt_preview']
+    assert edit.isVisible() and save.isVisible() and save.isEnabled()
+    # THE LIVE PREVIEW parses before anything is saved — the artboard's
+    # "pratinjau dulu, simpan kemudian".
+    edit.setText('setiap hari jam 07, Summarize my notes')
+    app.processEvents()
+    assert '07:00' in preview.text() and 'Summarize my notes' in preview.text()
+    edit.setText('setiap senin jam 07, Summarize my notes')
+    app.processEvents()
+    assert '07:00' in preview.text() and 'Monday' not in preview.text()
+    edit.setText('Monday 07:00')
+    app.processEvents()
+    assert preview.text() == ''
     assert panel._labels['rt_builder_status'].text()
-    command.setText('Summarize my notes')
-    for bad in ('25:00', '07', 'Monday 07:00'):
-        time.setText(bad)
-        QTest.mouseClick(create, Qt.MouseButton.LeftButton)
-        assert store.all() == [] and command.text() == 'Summarize my notes'
-    time.setText('07:00')
-    QTest.mouseClick(create, Qt.MouseButton.LeftButton)
+    edit.setText('setiap hari jam 07, Summarize my notes')
+    QTest.mouseClick(save, Qt.MouseButton.LeftButton)
     entries = store.all()
     assert len(entries) == 1
     assert entries[0].schedule.time == '07:00' and entries[0].schedule.days == ()
     assert entries[0].payload == 'Summarize my notes' and entries[0].enabled
-    assert not time.text() and not command.text()
+    assert not edit.text()
     assert panel._labels['rt_builder_status'].text() == 'Routine created.'
     assert 'Summarize my notes' in panel._labels['rt_name:0'].text()
+    # The refused shapes never reach the store, and the text stays to correct.
+    for bad in ('Monday 07:00, Summarize my notes', 'setiap hari jam 25:00, X', 'setiap hari pagi, X'):
+        edit.setText(bad)
+        QTest.mouseClick(save, Qt.MouseButton.LeftButton)
+        assert len(store.all()) == 1, bad
+        assert panel._labels['rt_builder_status'].text()
     assert not panel.notes, panel.notes
 '''
     env = os.environ.copy()
@@ -235,13 +247,12 @@ with tempfile.TemporaryDirectory() as tmp:
     shell._panel = panel
     assert panel.open() and panel.set_page('routines')
     assert panel._labels['rt_name:0'].text() == 'Routines unavailable'
-    assert 'Unknown' in panel._labels['subtitle'].text()
-    assert not panel._buttons['rt_builder_create'].isEnabled()
-    panel._inputs['rt_builder_edit'].setText('09:00')
-    panel._inputs['rt_builder_command'].setText('do something')
+    assert panel._labels['subtitle'].text() == 'Routines unknown'
+    assert not panel._buttons['rt_builder_save'].isEnabled()
+    panel._inputs['rt_builder_edit'].setText('jam 09:00, do something')
     assert not pages_actions.routine_create(shell)
     assert panel._labels['rt_builder_status'].text() == 'Routine could not be created.'
-    assert panel._inputs['rt_builder_command'].text() == 'do something'
+    assert panel._inputs['rt_builder_edit'].text() == 'jam 09:00, do something'
     assert path.read_text() == '{broken json'
 '''
     env = os.environ.copy()

@@ -60,6 +60,7 @@ class _Pending:
     run:     Callable[[], str]
     at:      float
     authorize: Optional[Callable[[], str | None]] = None
+    level:   str = "medium"
 
 
 _pending: Optional[_Pending] = None
@@ -116,7 +117,8 @@ def _log(msg: str) -> None:
             logbook.get("confirm").debug("log callback failed: %s", e)
 
 
-def request(key: str, title: str, detail: str, run: Callable[[], str]) -> str:
+def request(key: str, title: str, detail: str, run: Callable[[], str],
+            *, level: str = "medium") -> str:
     """Park an irreversible action behind the on-screen gate.
 
     Returns the sentence the tool should hand back to the model — phrased as an
@@ -139,7 +141,8 @@ def request(key: str, title: str, detail: str, run: Callable[[], str]) -> str:
             return ("Another action is already awaiting confirmation. "
                     "This action was not requested; resolve the existing confirmation first.")
         pending = _Pending(token=secrets.token_urlsafe(24), key=key, title=title,
-                           detail=detail, run=run, at=now, authorize=_authorizer.get())
+                           detail=detail, run=run, at=now, authorize=_authorizer.get(),
+                           level=str(level or "medium"))
         _pending = pending
 
     try:
@@ -157,6 +160,32 @@ def request(key: str, title: str, detail: str, run: Callable[[], str]) -> str:
         f"Say ONE short sentence in the user's own language telling them you need "
         f"them to confirm it on the HUD before you do it. Do not claim it is done."
     )
+
+
+def pending_level() -> str | None:
+    """The risk level of the request currently parked, or None.
+
+    The UI reads this at show time to pick the gate's SHAPE — board 20 draws a
+    two-stage, red-bordered dialog for risky actions and the single-stage amber
+    one for medium. One read, one place: a banner that guessed its own level
+    would eventually disagree with the gate that parked the request.
+    """
+    with _lock:
+        return None if _pending is None else _pending.level
+
+
+def remaining_seconds(token: str) -> int:
+    """Whole seconds before `token` expires; 0 when it is not pending.
+
+    The countdown is honest arithmetic, not decoration: it displays the SAME
+    TTL `resolve` enforces, so the number on screen and the gate's real
+    behaviour cannot drift apart.
+    """
+    with _lock:
+        if _pending is None or token != _pending.token:
+            return 0
+        left = TIMEOUT_SECONDS - (time.monotonic() - _pending.at)
+        return max(0, int(left + 0.999))
 
 
 def is_pending(token: str) -> bool:
