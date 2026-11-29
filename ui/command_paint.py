@@ -27,19 +27,26 @@ from dataclasses import dataclass
 BAR_WIDTH, BAR_HEIGHT = 960, 490
 FIELD_MARGIN, FIELD_HEIGHT = 30, 76
 
-BASE = "#121720"
-PANEL = "#171c25"
-LINE = "#292f39"
-LINE_ACC = "#353c49"
+# COLOURS come from the one writer (`ui.palette.APP`) — stage 1 finished this
+# surface: the pill, the cards and the hairlines are the app's navy glass, and
+# a palette change reaches the command bar without anyone remembering it.
+from ui.palette import APP as _APP
+BASE = _APP["BG"]
+PANEL = _APP["PANEL"]
+LINE = _APP["BORDER"]
+LINE_ACC = _APP["BORDER_A"]
 CYAN = "#3486fe"
 AMBER = "#ff9a40"
 TEXT = "#ffffff"
 MUTED = "#a6bbcb"
-# Colours represent recorded outcomes, not the action's risk classification.
-from ui.palette import APP as _APP
+# Colours represent recorded outcomes, not the action's risk classification,
+# and they are the artboard's own status mapping: done draws the accent,
+# unverified draws amber (attention, not failure), failed draws red. The
+# LEGACY RISK rows keep the risk language (green/amber/red) — outcome and
+# risk are two different facts and this module refuses to paint them alike.
+RED = _APP["RED"]
 GREEN = _APP["GREEN"]
 YELLOW = _APP["ACC2"]
-RED = _APP["RED"]
 #: The box's own vertical gradient, top to bottom, from `n03()` — the glass
 #: card's top light down to the panel surface.
 FILL_TOP, FILL_BOTTOM = "#152238", "#0b1526"
@@ -54,22 +61,39 @@ FONT = "Space Grotesk, Segoe UI, Arial"
 MONO = "SFMono-Regular, Consolas, monospace"
 
 # ── panel geometry ────────────────────────────────────────────────────────
+# THE REDESIGNED BAR (design/redesign/artboard-command-bar.png, stage 3):
+# a one-line pill on the ambient — search glyph, the field, a hairline
+# separator, the suggestions affordance, the accent send disc — with the
+# suggestion card and the recent-activity card floating below it and the
+# outcome legend at the bottom. The window keeps 960x490; the composition
+# inside is the artboard's.
 GEOMETRY = {
-    "radius": 18,
-    "outline": True,
-    "title": (103, 87, 735, 42),
-    "caret": (103, 92, 2, 27),
-    "esc": (BAR_WIDTH - 60, 22, 32, 32),
-    "hint": (32, 149, BAR_WIDTH - 64, 17),
-    "divider": (30, 168, BAR_WIDTH - 60, 1),
-    "rows_y": 171, "rows_pitch": 82,
-    "row_hl": (30, 0, BAR_WIDTH - 60, 72),
-    "icon": (46, 10, 52, 52),
-    "row_title_x": 134, "row_title_y": 12, "row_title_size": 14,
-    "row_sub_y": 39, "row_sub_size": 11,
-    "row_enter": (BAR_WIDTH - 48, 12),
-    "footer_rule": (30, BAR_HEIGHT - 59, BAR_WIDTH - 60, 1),
-    "footer": (30, BAR_HEIGHT - 45, BAR_WIDTH - 60, 22),
+    "radius": 32,
+    "pill": (30, 24, 900, 64),
+    "title": (108, 38, 660, 36),
+    "caret": (108, 42, 2, 27),
+    "search_icon": (60, 42, 26, 26),
+    "underline_y": 96,
+    "sugg_btn": (800, 36, 44, 40),
+    "sep_x": 852,
+    "send": (872, 34, 44, 44),
+    "hint": (32, 104, 760, 18),
+    "retry": (806, 99, 120, 26),
+    "sugg_card": (30, 130, 900, 164),
+    # SUGGESTION ROWS ARE CARD-LOCAL: they are children of the card, so their
+    # x/y are measured from the card's own corner (window 46,138 = local 16,8),
+    # and a row geometry typed in window coordinates lands outside its parent.
+    "sugg_row_x": 16, "sugg_row_y": 8, "sugg_pitch": 52,
+    "sugg_row_w": 868, "sugg_row_h": 48,
+    "sugg_chip": (796, 0, 48, 24),
+    "act_card": (30, 312, 900, 132),
+    "act_header": (58, 324, 400, 16),
+    "rows_y": 348, "rows_pitch": 30,
+    "row_hl": (46, 0, 868, 26),
+    "icon": (52, 2, 22, 22),
+    "row_title_x": 84, "row_title_y": 5, "row_title_size": 12,
+    "row_dot_x": 762, "row_time_x": 788, "row_time_w": 120,
+    "footer": (30, 456, 900, 22),
 }
 
 #: The three result rows board 3 draws, in the order it draws them. The levels
@@ -79,13 +103,19 @@ ROW_LEVELS = ("safe", "medium", "risky")
 
 @dataclass(frozen=True)
 class Row:
-    """A read-only audit row or a legacy classified-risk row."""
+    """A read-only audit row or a legacy classified-risk row.
+
+    `at` is the audit entry's own timestamp (ISO, as `core.audit_log` records
+    it). The card draws it as a relative time; when the entry carries no
+    readable stamp the card draws NO time rather than an invented one.
+    """
 
     label: str
     state: str
     level: str
     dot: str
     subtitle: str = ""
+    at: str = ""
 
 
 # Legacy risk classification used by to_row; audit rows use outcome mapping.
@@ -141,8 +171,8 @@ def default_rows(*, strict=False) -> list[Row]:
     from ui.tray_panel_model import _t
 
     mapping = {
-        "done": ("ui.command.outcome.done", GREEN),
-        "unverified": ("ui.command.outcome.unverified", YELLOW),
+        "done": ("ui.command.outcome.done", CYAN),
+        "unverified": ("ui.command.outcome.unverified", AMBER),
         "failed": ("ui.command.outcome.failed", RED),
     }
     rows = []
@@ -155,10 +185,44 @@ def default_rows(*, strict=False) -> list[Row]:
             continue
         state_key, colour = mapping[outcome]
         rows.append(Row(label=label, state=_t(state_key), level=outcome,
-                        dot=colour, subtitle=str(entry.get("detail") or "")))
+                        dot=colour, subtitle=str(entry.get("detail") or ""),
+                        at=str(entry.get("at") or "")))
         if len(rows) == 3:
             break
     return rows
+
+
+def relative_time(at: str, now=None) -> str:
+    """One audit stamp as the words the card shows beside its dot.
+
+    "5 mnt lalu" is a claim about the past that the audit's own `at` field
+    authorises; an entry without a readable stamp answers "" and the card
+    draws nothing there. A stamp in the future (clock skew) draws nothing
+    too — a negative age is a machine problem, not an activity fact.
+    """
+    import datetime as _dt
+
+    from ui.tray_panel_model import _t
+    try:
+        stamp = _dt.datetime.fromisoformat(str(at))
+    except (ValueError, TypeError):
+        return ""
+    moment = now or _dt.datetime.now()
+    seconds = (moment - stamp).total_seconds()
+    if seconds < 0:
+        return ""
+    if seconds < 90:
+        return _t("ui.command.time.now")
+    minutes = int(seconds // 60)
+    if minutes < 60:
+        return _t("ui.command.time.min", n=minutes)
+    hours = int(minutes // 60)
+    if hours < 24:
+        return _t("ui.command.time.hour", n=hours)
+    days = int(hours // 24)
+    if days <= 7:
+        return _t("ui.command.time.day", n=days)
+    return stamp.strftime("%d %b")
 
 
 def shown_rows(rows: list[Row]) -> list[Row]:
@@ -167,7 +231,7 @@ def shown_rows(rows: list[Row]) -> list[Row]:
 
 
 # The legend describes recorded outcomes; row icons also distinguish statuses.
-FOOTER = (("done", 252), ("unverified", 447), ("failed", 668))
+FOOTER = (("done", 58), ("unverified", 320), ("failed", 590))
 
 
 _font_loaded = False
@@ -261,138 +325,142 @@ def _draw_icon(painter, name, x, y, size=24):
 
 
 def paint_bar(painter, window) -> None:
-    """Draw the command bar from `GEOMETRY`.
+    """Draw the bar from `GEOMETRY`: the pill, the activity card, the legend.
 
-    Order matters: the fill, then the rule, then the text, then the rows, then
-    the footer rule last so the row that sits closest to it is not clipped.
+    Order matters: the pill's glow first, then the pill and its underline,
+    the hint, then the activity card and its rows, the legend last.
     """
     from PyQt6.QtCore import QPointF, QRectF, Qt
-    from PyQt6.QtGui import QColor, QLinearGradient, QPen
+    from PyQt6.QtGui import QColor, QFontMetrics, QLinearGradient, QPen
 
     g = GEOMETRY
-    w, h = BAR_WIDTH, BAR_HEIGHT
     scale = getattr(window, '_layout_scale', 1.0)
     if scale != 1.0:
         painter.scale(scale, scale)
     painter.setRenderHint(_render_hint(painter), True)
 
-    # 1. the fill, 16 px radius, with the artboard's gradient
-    gradient = QLinearGradient(QPointF(0, 0), QPointF(0, h))
-    gradient.setColorAt(0.0, QColor(FILL_TOP))
-    gradient.setColorAt(1.0, QColor(FILL_BOTTOM))
-    painter.setBrush(gradient)
-    pen = QPen(QColor('#345277'))
-    pen.setWidth(1)
-    painter.setPen(pen)
-    painter.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), g["radius"], g["radius"])
+    px, py, pw, ph = g["pill"]
 
-    # 2. the artboard's radial glow, drawn behind everything but clipped to
-    #    the box: `b02()` paints a cyan radial gradient above the fill. It is
-    #    a decoration, so it is drawn with no pen and never affects the rows.
+    # 1. the pill's radial glow, clipped to the pill: a decoration drawn with
+    #    no pen that never affects the field or the rows.
     try:
         from PyQt6.QtGui import QRadialGradient
 
-        glow = QRadialGradient(QPointF(w / 2.0, 0.0), max(w, h) * 0.9)
+        glow = QRadialGradient(QPointF(px + pw / 2.0, py), pw * 0.9)
         g_inner = QColor(CYAN)
-        g_inner.setAlphaF(0.09)
+        g_inner.setAlphaF(0.10)
         g_outer = QColor(CYAN)
         g_outer.setAlphaF(0.0)
         glow.setColorAt(0.0, g_inner)
         glow.setColorAt(1.0, g_outer)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(glow)
-        painter.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1),
+        painter.drawRoundedRect(QRectF(px + 0.5, py + 0.5, pw - 1, ph - 1),
                                 g["radius"], g["radius"])
     except Exception:                               # noqa: BLE001, S110
         # A glow that cannot be built is a decoration: the bar still draws.
         pass
 
-    # Larger, softly lit input and header follow the supplied reference.
-    painter.setPen(QColor('#63aeff'))
-    _text(painter, 32, 22, 400, 26, 'J A R V I S', 14, weight=700)
-    painter.setPen(QPen(QColor('#24476e'), 5))
-    painter.setBrush(QColor('#141b25'))
-    painter.drawRoundedRect(QRectF(30, 70, w - 60, 76), 14, 14)
-    outline = QLinearGradient(QPointF(30, 70), QPointF(w - 30, 70))
-    outline.setColorAt(0, QColor('#56aaff'))
-    outline.setColorAt(1, QColor('#34475e'))
-    painter.setPen(QPen(outline, 1.4))
-    painter.drawRoundedRect(QRectF(30, 70, w - 60, 76), 14, 14)
-    painter.setPen(QColor('#65b1ff'))
-    _text(painter, 57, 90, 28, 36, '›', 26)
+    # 2. the pill: the glass gradient, the 32 px radius, the hairline.
+    gradient = QLinearGradient(QPointF(0, py), QPointF(0, py + ph))
+    gradient.setColorAt(0.0, QColor(FILL_TOP))
+    gradient.setColorAt(1.0, QColor(FILL_BOTTOM))
+    painter.setBrush(gradient)
+    painter.setPen(QPen(QColor(LINE_ACC)))
+    painter.drawRoundedRect(QRectF(px + 0.5, py + 0.5, pw - 1, ph - 1),
+                            g["radius"], g["radius"])
 
-    # The hexagonal J mark is branding; Escape remains the close shortcut.
-    _draw_icon(painter, 'hexagon', w - 58, 22, 27)
-    painter.setPen(QColor('#69b5ff'))
-    _text(painter, w - 58, 22, 27, 27, 'J', 11, weight=700, align='center')
+    # 3. the search glyph. The suggestions and send controls are REAL widgets
+    #    (`_build` places them on the pill); the painter draws none of them.
+    _draw_icon(painter, 'search', g["search_icon"][0], g["search_icon"][1],
+               g["search_icon"][2])
 
-    # The editable field owns its caret; do not paint a second one over it.
+    # 4. the typed-text underline. The field owns its caret; the underline is
+    #    the bar's own affordance: it marks what the user actually typed, in
+    #    the accent, along the pill's inner bottom edge, and disappears when
+    #    the field is empty.
+    field = getattr(window, "_field", None)
+    typed = str(field.text()) if field is not None and hasattr(field, "text") \
+        else ""
+    if typed:
+        try:
+            metrics = QFontMetrics(field.font() if hasattr(field, "font")
+                                   else painter.font())
+            advance = min(int(metrics.horizontalAdvance(typed)),
+                          g["title"][2] - 4)
+            pen = QPen(QColor(CYAN))
+            pen.setWidthF(3.0)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            uy = py + ph - 8.0
+            painter.drawLine(QPointF(g["title"][0], uy),
+                             QPointF(g["title"][0] + advance, uy))
+        except Exception:                           # noqa: BLE001, S110
+            pass                                    # a decoration, never fatal
 
-    # 5. the context line
+    # 5. the hairline between the field and the send cluster.
+    sx = g["sep_x"]
+    painter.setPen(QPen(QColor(LINE)))
+    painter.drawLine(QPointF(sx, py + 12), QPointF(sx, py + ph - 12))
+
+    # 6. the context line — delivery feedback, honest by contract.
     hint = str(getattr(window, "_hint", "") or "")
     hx, hy, hw, hh = g["hint"]
     if getattr(window, '_retry_visible', False):
-        hw -= 130
+        hw -= 140
     if hint:
         painter.setPen(QColor(MUTED))
         _text(painter, hx, hy, hw, hh, hint, 10.5)
 
-    # 6. the divider under it
-    dx, dy, dw, _dh = g["divider"]
+    # 7. RECENT ACTIVITY — one card, the audit's own terminal outcomes, each
+    #    with its tool, its status word, its dot and the stamp's relative
+    #    time. Read-only: nothing here is a command.
+    ax, ay, aw, ah = g["act_card"]
     painter.setPen(QPen(QColor(LINE)))
-    painter.drawLine(QPointF(dx, dy), QPointF(dx + dw, dy))
+    painter.setBrush(QColor(PANEL))
+    painter.drawRoundedRect(QRectF(ax + 0.5, ay + 0.5, aw - 1, ah - 1), 12, 12)
+    from ui.tray_panel_model import _t
+    painter.setPen(QColor(MUTED))
+    _text(painter, g["act_header"][0], g["act_header"][1],
+          g["act_header"][2], g["act_header"][3],
+          _t("ui.command.activity").upper(), 10.5, weight=600)
 
-    # 7. Recent audit outcomes are read-only, not selectable commands.
     rows = shown_rows(list(getattr(window, "_rows", []) or []))
     if not rows:
-        from ui.tray_panel_model import _t
         painter.setPen(QColor(MUTED))
         state = getattr(window, "_audit_state", "done")
         label = (_t('ui.command.outcome.loading') if state == 'loading' else
                  _t('ui.command.outcome.error') if state == 'error' else
                  _t("ui.command.outcome.empty"))
-        _text(painter, 48, 186, w - 96, 24, label, 12)
+        _text(painter, g["row_title_x"], g["rows_y"] + g["row_title_y"],
+              aw - 96, 24, label, 12)
     for index, row in enumerate(rows):
         y = g["rows_y"] + index * g["rows_pitch"]
-        hx, hy, hw, hh = g["row_hl"]
-        painter.setPen(QPen(QColor(LINE_ACC)))
-        painter.setBrush(QColor(PANEL))
-        painter.drawRoundedRect(QRectF(hx, y + hy, hw, hh), 10, 10)
         ix, iy, iw, ih = g["icon"]
-        painter.setPen(QPen(QColor(LINE)))
-        painter.setBrush(QColor(BASE))
-        painter.drawRoundedRect(QRectF(ix, y + iy, iw, ih), 9, 9)
         icon_name = {'done': 'shield-check', 'unverified': 'file-text',
                      'failed': 'triangle-alert'}.get(row.level, 'shield')
-        _draw_icon(painter, icon_name, ix + 10, y + iy + 10, 32)
+        _draw_icon(painter, icon_name, ix, y + iy, iw)
         painter.setPen(QColor(TEXT))
         _text(painter, g["row_title_x"], y + g["row_title_y"],
-              w - g["row_title_x"] - 92, 20, row.label,
-              g["row_title_size"], weight=500)
-        if row.subtitle:
-            painter.setPen(QColor(SECONDARY))
-            _text(painter, g["row_title_x"], y + g["row_sub_y"],
-                  w - g["row_title_x"] - 92, 18, row.subtitle,
-                  g["row_sub_size"])
+              g["row_dot_x"] - g["row_title_x"] - 16, 20,
+              f"{row.label} — {row.state}", g["row_title_size"], weight=500)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(row.dot))
-        painter.drawEllipse(QRectF(w - 78, y + 29, 14, 14))
+        painter.drawEllipse(QRectF(g["row_dot_x"], y + 7, 11, 11))
+        stamp = relative_time(getattr(row, "at", ""))
+        if stamp:
+            painter.setPen(QColor(MUTED))
+            _text(painter, g["row_time_x"], y + g["row_title_y"],
+                  g["row_time_w"], 18, stamp, 10.5)
 
-    # 8. the footer rule and the three legend segments
-    fx, fy, fw, _fh = g["footer_rule"]
-    painter.setPen(QPen(QColor(LINE)))
-    painter.drawLine(QPointF(fx, fy), QPointF(fx + fw, fy))
-    _tx, ty, _tw, th = g["footer"]
-    painter.setPen(QPen(QColor(LINE_ACC)))
-    for x in (425, 646):
-        painter.drawLine(QPointF(x, ty + 2), QPointF(x, ty + th - 2))
-    from ui.tray_panel_model import _t
-    for (key, lx), color in zip(FOOTER, (GREEN, YELLOW, RED)):
+    # 8. the outcome legend, the artboard's own status mapping.
+    for (key, lx), color in zip(FOOTER, (CYAN, AMBER, RED)):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(color))
-        painter.drawEllipse(QRectF(lx, ty + 6, 10, 10))
+        painter.drawEllipse(QRectF(lx, g["footer"][1] + 6, 10, 10))
         painter.setPen(QColor(MUTED))
-        _text(painter, lx + 19, ty, 175, th, _t('ui.command.outcome.' + key), 11)
+        _text(painter, lx + 19, g["footer"][1], 175, g["footer"][3],
+              _t('ui.command.outcome.' + key), 11)
 
 
 def _render_hint(painter):

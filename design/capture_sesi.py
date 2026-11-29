@@ -133,10 +133,54 @@ def main():
 
     manifest = []
 
+    # THE REDESIGNED COMMAND BAR (stage 3): opened directly — the boot's own
+    # summon chord is unavailable offscreen — with synthetic typing so the
+    # typed-text underline and the suggestion card are on screen. The audit
+    # is the throwaway state's: empty, and the card says so honestly.
+    def capture_command_bar(qt_app):
+        from ui.command_bar import CommandBar
+
+        bar = CommandBar(on_submit=lambda _text: None, asynchronous=True)
+        if not bar.open():
+            print("command bar tidak bisa dibuka:", bar.error)
+            return
+        try:
+            bar._field.setText("Tampilkan status")
+            box = getattr(bar, "_suggestions", None)
+            if box is not None:
+                box.show_matching(bar._field.text())
+            bar.set_hint("Aktivitas audit terbaru · status bukan bukti hasil.")
+            bar.set_rows(default_bar_rows())
+            pump(qt_app, 250)
+            grab(bar._window, "command-bar", manifest)
+        finally:
+            bar.close()
+
+    def default_bar_rows():
+        """Synthetic audit rows whose stamps are relative to the real clock."""
+        import datetime as _dt
+
+        from ui.command_paint import Row
+
+        def stamp(seconds_ago: int) -> str:
+            return (_dt.datetime.now()
+                    - _dt.timedelta(seconds=seconds_ago)).isoformat(
+                        timespec="seconds")
+
+        return [
+            Row("web_search", "Tercatat selesai", "done", "#3486fe", "",
+                stamp(5 * 60)),
+            Row("read_file", "Tercatat selesai", "done", "#3486fe", "",
+                stamp(10 * 60)),
+            Row("send_message", "Belum terverifikasi", "unverified", "#ff9a40",
+                "", stamp(40)),
+        ]
+
     def pumped_loop(app, *_a, **_k):
         pump(app, 1500)
         try:
             capture(app, app_main._SHELL_FOR_CAPTURE, manifest)
+            capture_command_bar(app)
         except Exception:                              # noqa: BLE001
             import traceback
             traceback.print_exc()

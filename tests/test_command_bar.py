@@ -262,10 +262,11 @@ def test_the_bar_is_not_transparent_to_the_keyboard(bar):
 def test_the_bar_draws_board_3s_box(bar):
     """It used to be a translucent window with a `QLineEdit` in it.
 
-    A `QLineEdit` alone is not board 3: the artboard draws a filled box, a
-    gradient, a 16 px radius, a cyan rule and three rows. `paint_bar` is the
-    function that draws them, and it must survive being called — a paint
-    exception on a window opened by a global chord is an invisible failure.
+    A `QLineEdit` alone is not the bar: the redesigned artboard draws a glass
+    pill, a 32 px radius, a typed-text underline, an activity card and the
+    outcome legend. `paint_bar` is the function that draws them, and it must
+    survive being called — a paint exception on a window opened by a global
+    chord is an invisible failure.
     """
     from PyQt6.QtGui import QPainter
 
@@ -276,18 +277,25 @@ def test_the_bar_draws_board_3s_box(bar):
 
 
 def test_the_bar_is_the_artboards_geometry_not_an_invented_one(bar):
-    """The reference layout keeps the field, three rows, and footer separate."""
+    """The redesigned layout: a pill, a suggestion card, an activity card."""
     g = bar.GEOMETRY
     assert (bar.BAR_WIDTH, bar.BAR_HEIGHT) == (960, 490)
-    assert g["radius"] == 18
-    assert g["rows_y"] == 171 and g["rows_pitch"] == 82
-    assert g["esc"] == (900, 22, 32, 32)
-    assert g["icon"] == (46, 10, 52, 52)
-    # The footer fits INSIDE the 352 px box the artboard measures: the last
-    # row's text ends well above it, the rule lands below the rows, and the
-    # legend ends on the box's own bottom edge rather than past it.
-    assert g["rows_y"] + 2 * g["rows_pitch"] < g["footer_rule"][1]
-    assert g["footer_rule"][1] + g["footer"][3] <= bar.BAR_HEIGHT
+    assert g["radius"] == 32
+    px, py, pw, ph = g["pill"]
+    # The field sits ON the pill, after the search glyph, before the send disc.
+    assert g["title"][0] > px and g["title"][0] + g["title"][2] < px + pw
+    assert g["send"][0] + g["send"][2] <= px + pw
+    assert py <= g["title"][1] and g["title"][1] + g["title"][3] <= py + ph
+    # The suggestion card floats under the pill and ABOVE the activity card:
+    # the two never overlap, which is the whole point of two cards.
+    sugg_bottom = g["sugg_card"][1] + g["sugg_card"][3]
+    assert py + ph < g["sugg_card"][1] < sugg_bottom <= g["act_card"][1]
+    # The activity rows sit inside their card; the legend ends on the
+    # window's own bottom edge rather than past it.
+    act_bottom = g["act_card"][1] + g["act_card"][3]
+    assert g["rows_y"] + 2 * g["rows_pitch"] + g["row_hl"][3] < act_bottom
+    assert g["footer"][1] > act_bottom
+    assert g["footer"][1] + g["footer"][3] <= bar.BAR_HEIGHT
 
 
 def test_rows_use_recorded_outcomes_not_risk_or_mockup_examples(bar, monkeypatch):
@@ -303,7 +311,9 @@ def test_rows_use_recorded_outcomes_not_risk_or_mockup_examples(bar, monkeypatch
     monkeypatch.setattr(audit_log, "shared", lambda: SimpleNamespace(entries=lambda _n: entries))
     rows = bar.default_rows()
     assert [r.label for r in rows] == ["third", "second", "first"]
-    assert [r.dot for r in rows] == [bar.RED, bar.YELLOW, bar.GREEN]
+    # The artboard's outcome mapping: done draws the accent, unverified amber,
+    # failed red — the risk rows' green/amber/red language stays theirs.
+    assert [r.dot for r in rows] == [bar.RED, bar.AMBER, bar.CYAN]
     assert [r.level for r in rows] == ["failed", "unverified", "done"]
 
 
@@ -318,7 +328,7 @@ def test_the_command_bar_refreshes_audit_results_each_time_it_opens(bar, monkeyp
     instance.close()
     entries.append({"tool": "open_app", "outcome": "unverified"})
     assert instance.open() and instance.rows[0].label == "open_app"
-    assert instance.rows[0].dot == bar.YELLOW
+    assert instance.rows[0].dot == bar.AMBER
 
 
 def test_a_row_is_classified_by_the_tool_it_names(bar):
@@ -385,3 +395,103 @@ def test_the_bar_reads_none_of_the_retired_hud_palette(bar):
     assert bar.CYAN == "#3486fe" and bar.AMBER == "#ff9a40"
     assert bar.GREEN == "#1fe393" and bar.YELLOW == "#ffcc00" \
         and bar.RED == "#f44a42"
+
+
+# ── stage 3: the redesigned bar (design/redesign/artboard-command-bar.png) ──
+
+def test_relative_time_speaks_the_audit_stamp_not_an_invented_clock(bar):
+    """The activity card's words come from the entry's own `at` field."""
+    import datetime as _dt
+
+    now = _dt.datetime(2026, 11, 29, 19, 0, 0)
+    assert bar.relative_time("2026-11-29T18:59:30", now) != ""   # just now
+    assert bar.relative_time("2026-11-29T18:55:00", now) != ""   # minutes
+    assert bar.relative_time("2026-11-29T16:00:00", now) != ""   # hours
+    assert bar.relative_time("2026-11-27T10:00:00", now) != ""   # days
+    # A stamp the audit never wrote draws NO time rather than a lie.
+    assert bar.relative_time("", now) == ""
+    assert bar.relative_time("bukan-iso", now) == ""
+    # A stamp in the future is a machine problem, not an activity fact.
+    assert bar.relative_time("2026-12-30T10:00:00", now) == ""
+    assert bar.relative_time("2026-11-29T19:00:00", now) != ""   # zero age
+
+
+def test_the_suggestion_card_filters_by_prefix_and_the_chip_means_tab(bar):
+    """The card shows prefix matches; the chip shows only when Tab has work."""
+
+    saved = qtstub.fresh_ui()
+    try:
+        instance = bar.CommandBar(on_submit=lambda _t: None, asynchronous=True)
+        assert instance.open(), instance.error
+        box = instance._suggestions
+        box.show_matching("")
+        assert all(row.isVisible() for row in box.rows)
+        assert box.chip.isVisible() is False          # nothing typed: no chip
+        first = box.prompts[0]
+        prefix = first[:5]
+        box.show_matching(prefix)
+        assert [row.isVisible() for row in box.rows] == [True, False, False]
+        assert box.card.isVisible()
+        assert box.active_completion(prefix) == first
+        # The chip's promise is TRUE exactly when the prompt extends the text.
+        assert box.chip.isVisible()
+        box.show_matching(first)                       # fully typed: no work
+        assert box.active_completion(first) == ""
+        assert box.chip.isVisible() is False
+        instance.close()
+    finally:
+        qtstub.restore_ui(saved)
+
+
+def test_tab_completes_the_draft_and_enter_still_sends_the_typed_field(bar):
+    """The chip says Tab because Tab is what completes; Enter is untouched."""
+
+    from PyQt6.QtCore import Qt
+
+    sent = []
+    saved = qtstub.fresh_ui()
+    try:
+        instance = bar.CommandBar(on_submit=sent.append, asynchronous=True)
+        assert instance.open(), instance.error
+        box = instance._suggestions
+        first = box.prompts[0]
+        instance._field.setText(first[:6])
+        box.show_matching(first[:6])
+
+        class _Event:
+            def key(self):
+                return Qt.Key.Key_Tab
+
+            def accept(self):
+                self.accepted = True
+
+        event = _Event()
+        instance._on_key(event)
+        assert instance._field.text() == first, "Tab fills the draft"
+        assert getattr(event, "accepted", False)
+        assert sent == [], "Tab must not send"
+        # Enter keeps its contract: the field's returnPressed → submit.
+        instance.submit()
+        assert sent == [first]
+        instance.close()
+    finally:
+        qtstub.restore_ui(saved)
+
+
+def test_the_send_disc_is_a_real_control_wired_to_the_same_submit(bar):
+    """The artboard's circle is a button, not a drawing: it sends like Enter."""
+    sent = []
+    saved = qtstub.fresh_ui()
+    try:
+        instance = bar.CommandBar(on_submit=sent.append)
+        assert instance.open(), instance.error
+        disc = getattr(instance._window, "_send", None)
+        assert disc is not None, "the send control is built in both modes"
+        gx, gy, gw, gh = bar.GEOMETRY["send"]
+        assert (disc.x(), disc.y(), disc.width(), disc.height()) == (gx, gy, gw, gh)
+        instance._field.setText("buka notepad")
+        disc.click()
+        assert sent == ["buka notepad"]
+        instance.close()
+    finally:
+        qtstub.restore_ui(saved)

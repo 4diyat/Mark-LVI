@@ -25,10 +25,12 @@ WHAT IT DOES NOT DO
     risk policy.
 
 WHAT IT DRAWS
-    The command field and a read-only view of recent audit outcomes. Those
-    outcomes are refreshed on open; risk classification is not an execution
-    result and must not be displayed as one. Enter sends the typed field, not
-    any of the audit rows.
+    The pill (field, suggestions affordance, send), the suggestion card, and
+    a read-only view of recent audit outcomes. Those outcomes are refreshed
+    on open; risk classification is not an execution result and must not be
+    displayed as one. Enter sends the typed field, not any of the rows; Tab
+    completes the draft from the active suggestion, so the chip on the card
+    promises exactly what the key does.
 
 """
 from __future__ import annotations
@@ -45,7 +47,8 @@ from ui.command_paint import (  # noqa: F401 — re-exported for the tests
     AMBER, BAR_HEIGHT, BAR_WIDTH, BASE, CYAN, FIELD_HEIGHT, FIELD_MARGIN,
     FILL_BOTTOM, FILL_TOP, FONT, FOOTER, GEOMETRY, GREEN, LINE, LINE_ACC, MONO,
     MUTED, PANEL, RED, ROW_ACTIVE, ROW_LEVELS, SECONDARY, TEXT, YELLOW, Row,
-    _BarWindow, _style_field, default_rows, paint_bar, shown_rows, to_row,
+    _BarWindow, _style_field, default_rows, paint_bar, relative_time,
+    shown_rows, to_row,
 )
 
 # The number of remembered entries. Ten is the point past which a recall list
@@ -192,6 +195,12 @@ class CommandBar:
                     self.set_hint(tr('Aktivitas audit terbaru · status bukan bukti hasil.',
                                      'Recent audit activity · status is not proof of outcome.'))
                 refresh_audit(self)
+                if getattr(self, "_suggestions", None) is not None:
+                    try:
+                        self._suggestions.show_matching(self._field.text())
+                    except Exception as e:          # noqa: BLE001
+                        print(f"[JARVIS] Command bar: suggestion card refused — "
+                              f"{type(e).__name__}: {e}")
             return True
         except Exception as e:                      # noqa: BLE001
             self._error = f"{type(e).__name__}: {e}"
@@ -223,6 +232,13 @@ class CommandBar:
                 print(f"[JARVIS] Command bar: focus not returned — "
                       f"{type(e).__name__}: {e}")
                 self._ledger.restored(False)
+        box = getattr(self, "_suggestions", None)
+        if box is not None and hasattr(box, "hide_card"):
+            try:
+                box.hide_card()
+            except Exception as e:                  # noqa: BLE001
+                print(f"[JARVIS] Command bar: card hide refused — "
+                      f"{type(e).__name__}: {e}")
         cb = self._on_close
         if cb is not None:
             try:
@@ -317,7 +333,7 @@ class CommandBar:
             return True
         try:
             from PyQt6.QtCore import Qt
-            from PyQt6.QtWidgets import QLineEdit
+            from PyQt6.QtWidgets import QLineEdit, QPushButton
 
             window = _BarWindow()
             window.setWindowFlags(Qt.WindowType.FramelessWindowHint
@@ -334,31 +350,49 @@ class CommandBar:
             if hasattr(field, 'setToolTip'):
                 from ui.tray_panel_model import _t
                 field.setToolTip('Enter: ' + _t('ui.command.footer.send') + ' · Esc: ' +
-                                 _t('ui.command.footer.close') + ' · ↑↓: ' + _t('ui.command.footer.history'))
-            # The field is TRANSPARENT and sits exactly on the title line, so
+                                 _t('ui.command.footer.close') + ' · ↑↓: ' +
+                                 _t('ui.command.footer.history'))
+            # The field is TRANSPARENT and sits exactly on the pill line, so
             # the drawing and the text control are one thing rather than a
             # styled box with an unstyled control on top of it. `paint_bar`
-            # lets QLineEdit draw its own caret.
+            # lets QLineEdit draw its own caret and draws the typed underline.
             _style_field(field)
             g = GEOMETRY
             field.setGeometry(*g["title"])
-            # Enter sends, Esc closes, Up/Down walk the history. Bound on the
-            # widget rather than through QShortcut: a shortcut needs the window
-            # to have focus, and the whole point is that it just got it.
+            # Enter sends, Esc closes, Up/Down walk the history, Tab completes
+            # the draft from the suggestion card. Bound on the widget rather
+            # than through QShortcut: a shortcut needs the window to have
+            # focus, and the whole point is that it just got it.
             field.returnPressed.connect(self.submit)
             window.keyPressEvent = self._on_key
 
+            # THE SEND DISC: a real control at the artboard's circle, wired to
+            # the same submit Enter takes — a pointer way to send that cannot
+            # mean anything else.
+            from ui.hud_icons import icon as _hud_icon
+            from ui.tray_panel_model import _t as _panel_t
+            send = QPushButton(window)
+            send.setGeometry(*g["send"])
+            send.setIcon(_hud_icon('send', '#ffffff', 20))
+            send.setToolTip(_panel_t('ui.panel.command.send'))
+            send.setAccessibleName(_panel_t('ui.panel.command.send'))
+            send.setStyleSheet(f'QPushButton {{ background:{CYAN}; border:none; '
+                               'border-radius:22px; } '
+                               'QPushButton:hover { background:#4b96ff; }')
+            send.clicked.connect(lambda _checked=False: self.submit())
+            window._send = send
+
             if self._asynchronous:
-                from PyQt6.QtWidgets import QPushButton
                 from ui.hud_pages import tr
                 from ui.command_suggestions import install
                 self._suggestions = install(field, window)
                 retry = QPushButton(tr('Coba lagi', 'Try again'), window)
-                retry.setGeometry(BAR_WIDTH - 153, 147, 120, 22)
+                retry.setGeometry(*g["retry"])
                 retry.setStyleSheet('QPushButton { color:#f7dce0; background:#553039; border:1px solid #e07986; border-radius:5px; }')
                 retry.clicked.connect(lambda _checked=False: self.retry())
                 retry.hide()
                 field.textChanged.connect(self._retry_text_changed)
+                field.textChanged.connect(self._suggestions_text_changed)
                 self._retry_button = retry
 
             window._rows = self._rows
@@ -441,7 +475,7 @@ class CommandBar:
             self._window.update()
 
     def _on_key(self, event) -> None:
-        """Esc closes and hands focus back; Up/Down recall."""
+        """Esc closes and hands focus back; Up/Down recall; Tab completes."""
         from PyQt6.QtCore import Qt
         try:
             key = event.key()
@@ -454,8 +488,29 @@ class CommandBar:
             elif key == Qt.Key.Key_Down:
                 self.recall(+1)
                 event.accept()
+            elif key == Qt.Key.Key_Tab:
+                # The suggestion card's chip promises exactly this: Tab fills
+                # the draft with the active suggestion when it strictly
+                # extends what is typed. Enter still sends the typed field.
+                box = getattr(self, "_suggestions", None)
+                field = self._field
+                if box is not None and field is not None:
+                    completion = box.active_completion(field.text())
+                    if completion:
+                        field.setText(completion)
+                        event.accept()
         except Exception as e:                      # noqa: BLE001
             print(f"[JARVIS] Command bar: key not handled — {type(e).__name__}: {e}")
+
+    def _suggestions_text_changed(self, text: str) -> None:
+        """The card follows the field; a card from the past is a lie."""
+        box = getattr(self, "_suggestions", None)
+        if box is not None:
+            try:
+                box.show_matching(text)
+            except Exception as e:                  # noqa: BLE001
+                print(f"[JARVIS] Command bar: suggestions refused — "
+                      f"{type(e).__name__}: {e}")
 
 
 def _assistant_name() -> str:
