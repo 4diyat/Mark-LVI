@@ -31,12 +31,31 @@ def apply(bar, scale):
     bar._field.setFont(font)
     suggestion = getattr(bar, '_suggestions', None)
     if suggestion is not None:
-        suggestion.setGeometry(*rect(scale, (BAR_WIDTH - 104, 82, 60, 52)))
-        size = max(1, round(28 * scale))
+        suggestion.setGeometry(*rect(scale, GEOMETRY['sugg_btn']))
+        size = max(1, round(26 * scale))
         suggestion.setIconSize(QSize(size, size))
+        card = getattr(suggestion, 'card', None)
+        if card is not None:
+            card.setGeometry(*rect(scale, GEOMETRY['sugg_card']))
+            # The card's children are placed in the CARD's own coordinates and
+            # must shrink with it: unscaled rows inside a scaled card spill
+            # past its right edge and read as an empty box.
+            from ui.command_suggestions import _row_geometries
+            for row, geo in zip(getattr(suggestion, 'rows', ()),
+                                _row_geometries(scale)):
+                row.setGeometry(*geo)
+            chip = getattr(suggestion, 'chip', None)
+            if chip is not None:
+                chip.setGeometry(
+                    *rect(scale, (GEOMETRY['sugg_row_x']
+                                  + GEOMETRY['sugg_row_w'] - 92,
+                                  GEOMETRY['sugg_row_y'] + 12, 48, 24)))
     retry = getattr(bar, '_retry_button', None)
     if retry is not None:
-        retry.setGeometry(*rect(scale, (BAR_WIDTH - 153, 147, 120, 22)))
+        retry.setGeometry(*rect(scale, GEOMETRY['retry']))
+    send = getattr(window, '_send', None)
+    if send is not None:
+        send.setGeometry(*rect(scale, GEOMETRY['send']))
     x, _, width, height = GEOMETRY['row_hl']
     for index, label in enumerate(getattr(window, '_audit_accessible_labels', ())):
         label.setGeometry(*rect(scale, (x, GEOMETRY['rows_y'] + index * GEOMETRY['rows_pitch'], width, height)))

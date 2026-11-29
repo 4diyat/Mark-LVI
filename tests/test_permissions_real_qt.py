@@ -51,7 +51,7 @@ assert not panel.press_permission('files', True)
 assert calls == []
 assert panel.set_theme('dark')
 app.processEvents()
-assert '#14181c' in panel._labels['p6_card:screen'].styleSheet().lower()
+assert '#101d33' in panel._labels['p6_card:screen'].styleSheet().lower()
 assert panel.set_page('memory')
 assert panel._labels['title'].isVisible() and panel._labels['subtitle'].isVisible()
 '''

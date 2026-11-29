@@ -1,43 +1,35 @@
 """Board 6 — the voice overlay, with the gesture camera tile inside it.
 
 WHAT THIS IS, AND WHY IT IS NOT THE ORB
-    `ui/orb_overlay.py` is the 96 px ring that says "the assistant is here" while
-    the user is doing something else. This is the other surface: the moment the
-    assistant is actually listening, the whole screen becomes the interface — a
-    2 px cyan edge, a camera tile in the corner that shows the hand it is
-    reading, the words it just heard, and the answer underneath. The artboard is
-    `design/new-ui-proposal/03-voice-mode.png` and every number below is read off it.
-
-    They are two windows because they answer two questions and are on screen at
-    different times. Merging them would mean a 96 px window that has to become
+    `ui/orb_overlay.py` is the 96 px ring that says "the assistant is here"
+    while the user is doing something else. This is the other surface: the
+    moment the assistant actually listens, the whole screen becomes the
+    interface — the cyan edge, the camera tile, the words it just heard, the
+    answer underneath. The artboard reference is the voice-mode artboard and
+    every number below is read off it. They are two windows because they
+    answer two questions; merging them would mean a 96 px window that has to become
     1280 px and take over the desktop — and the orb's own docstring explains why
     its click target must stay small.
 
 WHY THE CAMERA TILE IS DRAWN BY A PAINTER AND NOT BY A WIDGET PER LANDMARK
     The tile draws the detector's 21 landmarks in one paint event instead of
-    creating a widget per joint. The tracking worker publishes recent mirrored
-    coordinates separately from its pointer/pose sample; an absent or stale hand
-    is never replaced by a fabricated skeleton. A temporary camera preview is
-    displayed only when tracking is enabled and the voice view is visible.
+    creating a widget per joint; an absent or stale hand is never replaced
+    by a fabricated skeleton, and a temporary preview is displayed only
+    when tracking is enabled and the voice view is visible.
 
 WHAT THE EDGE GLOW MEANS, AND WHAT IT DOES NOT
-    The artboard's footnote is a contract: the glow is there ONLY while the
-    overlay is active, so `edge_alpha()` returns 0 when it is hidden — a number
-    a test can assert and a screenshot cannot. The glow is cyan, never amber:
-    being listened to is the state the user asked for, not a warning.
+    The glow is there ONLY while the overlay is active, so `edge_alpha()`
+    returns 0 when it is hidden — a number a test can assert and a screenshot
+    cannot. It is cyan, never amber: being listened to is the state the user
+    asked for, not a warning.
 
 WHAT IS UNPROVEN HERE, SAID HERE
-    * The overlay is frameless and always-on-top, and on Windows a transparent
-      frameless window over a maximised app is the classic click-through
-      problem. This build does NOT claim click-through: `WA_TransparentForInput`
-      is not set, so the overlay takes clicks while it is up, and Esc closes it.
-      Whether Windows returns focus to the app underneath afterwards is not
-      testable in this sandbox and is stated as unproven in
-      `docs/verification.md`, not assumed.
-    * The camera is `core.hand_gesture` / `core.workspace_gesture`, which refuse
-      to start off Windows (mediapipe is a Windows-only dependency here). On
-      this machine the tile reports an unavailable camera rather than drawing
-      a hand from a camera it cannot open.
+    * Frameless and always-on-top: this build does NOT claim click-through
+      (`WA_TransparentForInput` is unset — Esc closes it); whether Windows
+      returns focus underneath stays unproven in `docs/verification.md`.
+    * The camera is `core.hand_gesture` / `core.workspace_gesture`, which
+      refuse to start off Windows (mediapipe is Windows-only here); the tile
+      reports an unavailable camera rather than drawing a hand it cannot see.
 """
 from __future__ import annotations
 
@@ -60,22 +52,17 @@ ORB_AT = (640, 286)
 ORB_RADIUS = 124
 TRANSCRIPT_AT = (640, 555)
 ANSWER_AT = (640, 583)
-FOOTNOTE_AT = (320, 690)
-# The five level bars artboard `b04()` draws at the right end of the transcript
-# pill — `for i, h in enumerate((8, 16, 26, 14, 6))` — the listening level
-# readout. The first number is the x of the left bar; each bar is 4 px wide
-# with a 12 px pitch, vertically centred on the given y.
+FOOTNOTE_AT = (40, 700)
+# The five level bars the pill's right end draws — the listening readout;
+# 4 px wide, 12 px pitch, vertically centred on the given y.
 WAVEFORM_BARS = (8, 16, 26, 14, 6)
 WAVEFORM_AT = (868, 394)
 WAVEFORM_WIDTH = 4
 WAVEFORM_PITCH = 12
 WAVEFORM_ALPHA = 0.8
-# The transcript pill artboard `b04()` draws behind the transcript: a 640x76
-# rounded rect (`rect(tx, ty, tw, 76, "#101820", 26, LINE_ACC)`) centred on the
-# transcript row, filled with the panel surface and stroked with the accent
-# line. The overlay drew the pill's words but never the pill itself, so the
-# transcript floated on the desktop. The pill is the transcript's surface, so
-# it is drawn whenever the words are.
+# The transcript pill behind the transcript: the panel surface, stroked
+# with the accent line. The pill is the transcript's surface, so it is
+# drawn whenever the words are.
 PILL_AT = (320, 518)
 PILL_W = 640
 PILL_H = 112
@@ -112,20 +99,18 @@ PAUSED_WORD = "GESTUR DIPENGGU"
 
 
 def status_word(state: str) -> str:
-    """The word at the top-left, in the UI's language (Indonesian).
+    """The word above the orb, in the UI's language (Indonesian).
 
-    WHY NOT `core.i18n`
-        `i18n` exists for the control panel's labels, and this overlay has three
-        words that are part of the artboard itself — the artboard is drawn in
-        Indonesian and the footnote says so. One catalogue for the panel and one
-        place for the overlay's three words would mean two lookups for one
-        screen; keeping them here means `n06()` can be read against this file
-        line by line, which is the property the design cut was for.
+    WHY NOT `core.i18n`: these words are part of the artboard itself, drawn
+        in Indonesian, and keeping them here lets the artboard be read
+        against this file line by line. The redesigned artboard draws them
+        sentence-case, the ellipsis on the words still happening.
     """
-    return {"listening": "MENDENGARKAN",
-            "thinking": "BERPIKIR",
-            "speaking": "BERBICARA",
-            "idle": "SIAGA", "voice_idle": "SIAGA · MIKROFON AKTIF"}.get(str(state).strip().lower(), "SIAGA")
+    return {"listening": "Mendengarkan…",
+            "thinking": "Berpikir…",
+            "speaking": "Berbicara",
+            "idle": "Siaga",
+            "voice_idle": "Siaga · mikrofon aktif"}.get(str(state).strip().lower(), "Siaga")
 
 
 def footnote() -> str:
@@ -183,8 +168,16 @@ class VoiceOverlay:
     """
 
     def __init__(self, on_close: Callable[[], None] | None = None,
+                 on_pause: Callable[[], bool] | None = None,
+                 on_camera: Callable[[], None] | None = None,
                  state: str = "idle"):
         self._on_close = on_close
+        # THE ARTBOARD'S CONTROL ROW, HONESTLY: a control whose handler is
+        # None is not built at all — a button that answers nothing is the
+        # lie the overlay exists to avoid (a mute button waits for a real
+        # audio-mute backend and is not drawn pretending).
+        self._on_pause = on_pause
+        self._on_camera = on_camera
         self._state = state if state in STATES else "idle"
         self._active = False
         self._window = None
@@ -315,6 +308,7 @@ class VoiceOverlay:
                 self._escape_shortcut = install_escape(window, self.handle_escape)
             except Exception as exc:  # noqa: BLE001 — canvas still handles Escape
                 print(f"[JARVIS] Voice overlay: escape shortcut unavailable: {exc}")
+            self._build_control_row(window)
 
             self._window, self._canvas = window, canvas
             self._active = bool(active)
@@ -332,6 +326,12 @@ class VoiceOverlay:
             self._canvas = None
             self._error = f"{type(exc).__name__}: {exc}"
             return False
+
+    def _build_control_row(self, window) -> None:
+        """Delegate: the artboard's tiles, built by `voice_paint`."""
+        from ui.voice_paint import build_control_row
+
+        build_control_row(self, window)
 
     def stop(self) -> None:
         from ui.voice_preview import clear

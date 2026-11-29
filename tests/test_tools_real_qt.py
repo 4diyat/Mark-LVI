@@ -57,7 +57,7 @@ assert not panel._buttons['tl_clear'].isEnabled()
 assert panel.set_theme('light')
 assert '#ffffff' in panel._labels['tl_clip_card'].styleSheet().lower()
 assert panel.set_theme('dark')
-assert '#14181c' in panel._labels['tl_clip_card'].styleSheet().lower()
+assert '#101d33' in panel._labels['tl_clip_card'].styleSheet().lower()
 assert not panel.notes, panel.notes
 '''
     env = os.environ.copy()

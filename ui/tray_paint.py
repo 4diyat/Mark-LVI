@@ -27,11 +27,13 @@ from __future__ import annotations
 
 import dataclasses
 
-from ui.tray_pages import GEOMETRY, PALETTES
+from ui.tray_pages import PALETTES
 from ui.tray_theme import _rgba
-from ui.tray_panel_model import (ALL_QUICK_KEYS, MODE_ORDER, NAV_ORDER,
-                                 NAV_PAGES, PERMISSIONS, _t,
-                                 quick_actions_for)
+from ui.tray_paint_main import (_paint_led, _permission_status,
+                               mark_nav, mark_segments, paint_quick,
+                               paint_theme)  # noqa: F401 - re-exports
+from ui.tray_panel_model import (MODE_ORDER, NAV_ORDER,
+                                 PERMISSIONS, _t)
 # `quota_note` is called THROUGH the module, not imported by name: the tests
 # patch it on `tray_panel_model`, and a by-name import would make that patch
 # invisible here — the seam would look tested and paint a stale answer.
@@ -52,6 +54,16 @@ def paint(panel, snap) -> None:
         snap = dataclasses.replace(snap, page=title_page)
     labels["title"].setText(snap.title)
     labels["subtitle"].setText(snap.subtitle)
+    # THE STATUS CHIP the redesigned header draws: a small card with a dot in
+    # the mode's colour and the mode's own word. Only the main page shows it —
+    # every other page's title pair owns the header.
+    chip = labels.get("status_chip")
+    if chip is not None:
+        pal = PALETTES[panel._theme]
+        dot = pal["accent"] if snap.mode in ("active", "focus") else pal["muted"]
+        chip.setText(f'<span style="color:{dot};">●</span> '
+                     f'{_t(f"ui.panel.mode.{snap.mode}")}')
+        chip.setVisible(getattr(panel, "_page", "main") == "main")
     labels["quota"].setText(snap.quota_line)
     # Empty in every mode but Fokus — `quota_note()` decides, because it is the
     # only thing that knows whether anything is actually being held.
@@ -90,8 +102,14 @@ def paint(panel, snap) -> None:
         button.setCheckable(not fixed)
         button.setChecked(bool(state.get("on")) and not fixed)
         button.setEnabled(not fixed)
-        button.setText(f"{_t(name_key)}\n{_permission_status(key, state)}")
-        _paint_dot(panel, key, state)
+        # THE ARTBOARD'S ONE-LINE ROWS: "Layar — Saat diminta". The dash keeps
+        # the capability and its honest state in one read, on one line, inside
+        # the single permission card.
+        button.setText(f"{_t(name_key)} — {_permission_status(key, state)}")
+        button.setStyleSheet(
+            "text-align:left;border:none;color:"
+            f"{PALETTES[panel._theme]['muted'] if fixed else PALETTES[panel._theme]['text']};")
+        _paint_led(panel, key, state)
 
     paint_history(panel, snap)
     paint_permissions(panel, snap)
@@ -212,57 +230,6 @@ def _paint_more(panel) -> None:
 
 
 
-def paint_quick(panel, snap) -> None:
-    """Board 5's four rows in Aktif/Senyap, board 05a's three in Fokus.
-
-    THE ROWS ARE SET HERE AND NOT AT BUILD TIME, because the list depends on the
-    mode and the mode changes while the panel is open. Each widget is looked up
-    by ACTION KEY from the union of both lists, so a row that does not exist in
-    this mode is hidden rather than emptied — an empty 40 px button is a hole a
-    user will click.
-    """
-    rows = quick_actions_for(snap.mode)
-    live = {key for key, _n, _c in rows}
-    for key in ALL_QUICK_KEYS:
-        button = panel._buttons.get(f"quick:{key}")
-        if button is None:
-            continue
-        if key not in live:
-            button.hide()
-            continue
-        name, chord = "", ""
-        for row_key, row_name, row_chord in rows:
-            if row_key == key:
-                name = _t(row_name)
-                chord = (_t(row_chord) if row_chord.startswith("ui.")
-                         else snap.quick_chord(row_chord))
-                break
-        # Cards use a label and description; focus actions use their count.
-        button.setText(f"{name}\n{chord}" if chord else name)
-        index = next(i for i, row in enumerate(rows) if row[0] == key)
-        g = GEOMETRY
-        button.setGeometry(g["quick_x"] + (index % 2) * g["quick_column_pitch"],
-                           g["quick_row_y"] + (index // 2) * g["quick_pitch"],
-                           g["quick_width"], g["quick_row_h"])
-        button.show()
-
-
-def _permission_status(key: str, state: dict) -> str:
-    """A capability hint is not proof that OS permission was granted."""
-    if not state:
-        status = "unknown"
-    elif state.get("note") == "unavailable":
-        status = "not_available"
-    elif key == "screen":
-        status = "on_request"
-    elif key == "microphone":
-        # input_available() is a hint: True includes enumeration failures.
-        status = "unknown" if state.get("on") else "not_detected"
-    else:
-        status = "on" if state.get("on") else "off"
-    return _t("ui.panel.chat.status." + status)
-
-
 def _paint_dot(panel, key: str, state: dict) -> None:
     """The 40x22 track at x=396: cyan with the knob to the right when on.
 
@@ -288,76 +255,6 @@ def _paint_dot(panel, key: str, state: dict) -> None:
             f"background:{track};border:1px solid {border};border-radius:11px;")
     except Exception as e:                       # noqa: BLE001
         panel._note(f"permission dot {key!r} refused — {type(e).__name__}: {e}")
-
-
-def paint_theme(panel) -> None:
-    """The header control says which SETTING is on, never which palette.
-
-    "auto" on the button is the truth the user set; the palette it resolved
-    to is what they see. A button reading "light" because `auto` happened to
-    resolve light is a button that cannot be set back to auto.
-    """
-    button = panel._buttons.get("theme")
-    if button is None:
-        return
-    mark = {"auto": "A", "dark": "D", "light": "L"}.get(panel._requested, "A")
-    try:
-        button.setText(mark)
-        button.setStyleSheet(
-            f"background:transparent;color:{PALETTES[panel._theme]['muted']};"
-            f"border:1px solid {PALETTES[panel._theme]['line']};"
-            f"border-radius:6px;padding:0;")
-    except Exception as e:                       # noqa: BLE001
-        panel._note(f"theme control not painted — {type(e).__name__}: {e}")
-
-
-
-def mark_segments(panel, snap) -> None:
-    """The lit segment is filled; the others are outlines.
-
-    Colour alone is not enough — the active segment also carries the
-    heavier weight, so the difference survives a grey-scale screenshot and
-    the checked state survives a reader who cannot see the fill.
-    """
-    pal = PALETTES[panel._theme]
-    for mode in MODE_ORDER:
-        button = panel._buttons[f"mode:{mode}"]
-        if mode == snap.mode:
-            button.setStyleSheet(
-                f"background:{pal['accent']};color:{pal['on_accent']};"
-                f"border:none;border-radius:9px;font-weight:600;")
-        else:
-            button.setStyleSheet(
-                f"background:transparent;color:{pal['muted']};"
-                f"border:1px solid {pal['line']};border-radius:9px;")
-
-
-def mark_nav(panel) -> None:
-    """Lit the navigation segment that matches the page on screen.
-
-    Board 5's header carries two segmented controls: the mode selector above
-    and the page navigator below. The mode one is filled from the snapshot
-    (`mark_segments`); this one is filled from `panel._page`, because the page
-    is a panel-owned fact, not a snapshot fact — a navigation click changes the
-    page without taking a new snapshot, so the active segment has to follow the
-    page itself. Same fill-plus-weight convention, so the difference survives a
-    grey-scale screenshot the same way the mode segments do.
-    """
-    pal = PALETTES[panel._theme]
-    current = getattr(panel, "_page", "")
-    for key in NAV_ORDER:
-        try:
-            button = panel._buttons[f"nav:{key}"]
-        except KeyError:
-            continue
-        if NAV_PAGES.get(key) == current:
-            button.setStyleSheet(
-                f"background:{pal['accent']};color:{pal['on_accent']};"
-                f"border:none;border-radius:9px;font-weight:600;")
-        else:
-            button.setStyleSheet(
-                f"background:transparent;color:{pal['muted']};"
-                f"border:1px solid {pal['line']};border-radius:9px;")
 
 
 def paint_history(panel, snap) -> None:
@@ -478,6 +375,18 @@ def show_page(panel) -> None:
         if main:
             widget.raise_()
     if main:
+        # The redesigned header's window-level furniture sits UNDER the
+        # full-size page in creation order, like everything above: it must
+        # be raised with the controls or the page paints over it — the
+        # status chip, the mode pill's container and separators, and the
+        # nav pills' drawn icons.
+        for key in ("status_chip", "mode_pill",
+                    *(f"mode_sep:{i}" for i in range(len(MODE_ORDER) - 1)),
+                    *(f"nav_icon:{n}" for n in NAV_ORDER)):
+            widget = panel._labels.get(key)
+            if widget is not None:
+                widget.setVisible(True)
+                widget.raise_()
         panel._labels["held"].raise_()
     back = panel._buttons.get("panel_back")
     close = panel._buttons.get("panel_close")

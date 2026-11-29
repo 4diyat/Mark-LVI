@@ -217,10 +217,16 @@ def test_each_navigation_segment_opens_its_page_and_marks_it_active(
         for other in nav_order:
             sheet = panel._buttons[f"nav:{other}"]._style or ""
             if other == key:
-                # The active segment is filled, never a transparent outline.
+                # The active segment is filled with the accent, never a plain
+                # surface: the fill is what grey-scale screenshots can read.
                 assert "background:transparent" not in sheet
+                accent = _pages.PALETTES["dark"]["accent"]
+                assert accent in sheet
             else:
-                assert "background:transparent" in sheet
+                # The redesigned nav is a pill: an inactive segment keeps the
+                # panel surface and the hairline, but never the accent.
+                assert _pages.PALETTES["dark"]["accent"] not in sheet
+                assert "border-radius:16px" in sheet
 
 
 def test_the_navigation_segments_sit_inside_the_panel(panel_module, clean_state):
@@ -401,7 +407,7 @@ def test_the_light_theme_is_the_same_widget_with_another_palette(
 
     window = panel._window
     dark = window._style
-    assert "#101820" in dark
+    assert "#0b1526" in dark
 
     assert panel.set_theme("light") is True
     assert panel.theme == "light"

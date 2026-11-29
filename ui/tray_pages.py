@@ -45,12 +45,17 @@ PANEL_W, PANEL_H = 460, 660
 # a conversation view; secondary-page coordinates retain their existing layout.
 GEOMETRY = {
     # section headers: (x, y, w, h)
-    "quick_header":      (24, 140, 200, 16),
+    "quick_header":      (24, 168, 200, 16),
     "suggestion_header": (24, 366, 200, 16),
-    "perm_header":       (24, 478, 200, 16),
-    # The main page: two columns, two rows.
-    "quick_row_y": 154, "quick_row_h": 52, "quick_pitch": 60,
-    "quick_x": 24, "quick_column_pitch": 210, "quick_width": 202,
+    "perm_header":       (24, 446, 200, 16),
+    # THE REDESIGNED MAIN PAGE (design/redesign/artboard-tray-panel.png):
+    # full-width quick cards stacked with their icon gutter and chevron, the
+    # honest conversation slot (hidden while the session is empty), the three
+    # permission rows in ONE card with truth-coloured LEDs, and the command
+    # pill. The mode pill, nav pills and their icons are window-level and are
+    # placed in `tray_panel._build_body`.
+    "quick_row_y": 190, "quick_row_h": 56, "quick_pitch": 62,
+    "quick_x": 24, "quick_width": 412,
     # the suggestion card the artboard draws and this panel did not
     "suggestion_card":     (24, 380, 412, 62),
     "suggestion_bar":      (24, 392, 3, 38),
@@ -64,14 +69,16 @@ GEOMETRY = {
     # same type, 4 px of air. The line is blank outside Fokus, where nothing is
     # being held and the sentence would be false.
     "quota_held":          (44, 446, 372, 18),
-    # the three permission rows: text at x=24, toggle at x=396, pitch 30
-    "perm_row_y": 492, "perm_pitch": 30, "perm_row_h": 26, "perm_toggle_x": 396,
+    # the three permission rows inside one card: LED at x=40, text at x=68
+    "perm_card": (24, 462, 412, 112),
+    "perm_row_y": 470, "perm_pitch": 32, "perm_row_h": 26,
+    "perm_led_x": 40, "perm_text_x": 68,
     # the command line, and the send disc the artboard draws at cx=404
-    "field": (24, 596, 340, 40),
-    # A 36 px box whose CENTRE is the artboard's circle centre (404, 616):
-    # the circle is drawn by centre, a QPushButton by its corner, and 596 put
-    # the disc two pixels high of the drawing.
-    "send":  (386, 598, 36, 36),
+    "field": (24, 596, 412, 44),
+    # A 38 px disc whose CENTRE is the artboard's circle centre: the circle is
+    # drawn by centre, a QPushButton by its corner. It sits INSIDE the pill's
+    # right edge, as the artboard draws it.
+    "send":  (390, 599, 38, 38),
 
     # ── BOARD 6'S PAGE ────────────────────────────────────────────────────
     # The artboard is 460x640 and the panel is 460x660, so the extra 20 px sits
@@ -261,7 +268,16 @@ def panel_position(screen, size=(PANEL_W, PANEL_H), point=None) -> tuple[int, in
 
 
 def build_main(panel, page) -> None:
-    """Build the main panel's quick cards, session chat and controls."""
+    """Build the main panel's quick cards, session chat and controls.
+
+    THE REDESIGNED ARTBOARD'S MAIN PAGE (design/redesign/ stage 2): the four
+    quick actions are full-width cards with an icon gutter and a chevron, the
+    conversation is an HONEST SLOT — hidden while the session is empty, shown
+    in the same area when there is something to read — and the permissions are
+    three rows in one card with truth-coloured LEDs. Widgets are BUILT here
+    and PLACED by `tray_paint.paint_quick`, because what is live depends on
+    the mode and the transcript, both of which change while the panel is open.
+    """
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QLabel, QLineEdit, QPushButton, QTextEdit
 
@@ -271,14 +287,19 @@ def build_main(panel, page) -> None:
     panel._labels["quick_header"] = _at(
         page, QLabel, *g["quick_header"], _t("ui.panel.section.quick"))
     # Build once; paint_quick places only the actions for the current mode.
-    for index, key in enumerate(ALL_QUICK_KEYS):
-        y = g["quick_row_y"] + (index // 2) * g["quick_pitch"]
+    for key in ALL_QUICK_KEYS:
         button = QPushButton("", page)
-        button.setGeometry(g["quick_x"] + (index % 2) * g["quick_column_pitch"],
-                           y, g["quick_width"], g["quick_row_h"])
+        button.setGeometry(g["quick_x"], g["quick_row_y"],
+                           g["quick_width"], g["quick_row_h"])
         button.clicked.connect(lambda _checked=False, k=key: panel.press_quick(k))
         button.hide()                       # `paint_quick` shows the live ones
         panel._buttons[f"quick:{key}"] = button
+        # The card's icon and chevron are drawn pixmaps (`ui/tray_glyphs`),
+        # placed and recolored by the painter next to the card they belong to.
+        for name, w in ((f"quick_icon:{key}", 20), (f"quick_chev:{key}", 16)):
+            label = _at(page, QLabel, 0, 0, w, w, "")
+            label.hide()
+            panel._labels[name] = label
 
     # Keep the existing snapshot fields for focus/quota consumers, but do not
     # invent a suggestion or a conversation from the static mockup.
@@ -287,46 +308,54 @@ def build_main(panel, page) -> None:
         panel._labels[key] = _at(page, QLabel, 0, 0, 1, 1, "")
         panel._labels[key].hide()
 
+    # THE HONEST CONVERSATION SLOT. An empty session draws no box — the old
+    # panel showed a 194 px read-only field of nothing, which is the slot
+    # equivalent of a lie. When the transcript has content, `paint_quick`
+    # shows the view here, in place of the quick cards.
     chat = QTextEdit(page)
-    chat.setGeometry(24, 284, 412, 194)
+    chat.setGeometry(24, 190, 412, 242)
     chat.setReadOnly(True)
     chat.setAccessibleName(_t("ui.panel.chat.title"))
+    chat.hide()
     panel._conversation = chat
     panel._render_conversation()
 
     panel._labels["perm_header"] = _at(
-        page, QLabel, 24, 486, 200, 16, _t("ui.panel.section.permissions"))
+        page, QLabel, *g["perm_header"], _t("ui.panel.section.permissions"))
+    # The artboard's ONE permission card with three rows. The card is the
+    # surface; each row's label is the click target (a fixed row refuses in
+    # `press_permission`), and the LED is a readout, never a control.
+    card_x, card_y, card_w, card_h = g["perm_card"]
+    panel._labels["perm_group_card"] = _at(
+        page, QLabel, card_x, card_y, card_w, card_h, "")
     for index, (key, name, _sub) in enumerate(PERMISSIONS[:3]):
-        y = 510
-        # Fixed states are read-only; mutable ones remain clickable.
+        y = g["perm_row_y"] + index * g["perm_pitch"]
         button = QPushButton(_t(name), page)
+        button.setGeometry(g["perm_text_x"], y, card_w - (g["perm_text_x"] - card_x) - 16,
+                           g["perm_row_h"])
         button.setCheckable(True)
-        button.setGeometry(24 + index * 140, y, 132, 36)
-        button.setStyleSheet("text-align:left;padding-left:0;border:none;")
+        button.setStyleSheet("text-align:left;border:none;")
         button.clicked.connect(
             lambda checked=False, k=key: panel.press_permission(k, checked))
         panel._buttons[f"perm:{key}"] = button
-        dot = _at(page, QLabel, 0, 0, 1, 1, "")
-        dot.hide()
-        dot.setStyleSheet(
-            f"background:{PALETTES['dark']['card']};"
-            f"border:1px solid {PALETTES['dark']['line']};border-radius:11px;")
-        panel._labels[f"perm_dot:{key}"] = dot
+        led = _at(page, QLabel, g["perm_led_x"], y + 7, 12, 12, "")
+        led.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        panel._labels[f"perm_led:{key}"] = led
 
     field = QLineEdit(page)
     field.setPlaceholderText(_t("ui.panel.command.placeholder"))
     field.setGeometry(*g["field"])
     field.returnPressed.connect(panel.submit_command)
     panel._field = field
-    # The send control is a 36 px disc at the same place the artboard puts its
-    # 18 px-radius circle, rather than the 50x40 rectangle it was.
+    # The send control is a disc INSIDE the pill's right edge, as the artboard
+    # draws it; the field keeps its text clear of the disc.
     send = QPushButton(_t("ui.panel.command.send"), page)
     send.setGeometry(*g["send"])
-    send.setStyleSheet("border-radius:18px;padding:0;")
+    send.setStyleSheet("border-radius:19px;padding:0;")
     send.clicked.connect(lambda _checked=False: panel.submit_command())
     panel._buttons["send"] = send
     status = QLabel(page)
-    status.setGeometry(24, 637, 410, 20)
+    status.setGeometry(24, 644, 412, 14)
     status.setTextFormat(Qt.TextFormat.PlainText)
     status.setStyleSheet("color:#c5d9ec; font-size:10px; background:transparent;")
     panel._labels["command_status"] = status
