@@ -4,6 +4,12 @@
 BOTH the tray panel and the desktop workspace. The model is a frozen
 `MemoryEntry`, so a memory loaded in either surface is the same object shape —
 the property R1 is tested on.
+
+WHAT THIS TEST DOES NOT COVER
+    The Qt widgets that consume the model, and the real on-disk store format
+    beyond what the fixture seeds. This checks the model's rules in isolation;
+    that the panel and the desktop actually call it, and render what it returns,
+    is the surface tests' job (`test_board_pages`, `test_desktop_*_real_qt`).
 """
 import pytest
 

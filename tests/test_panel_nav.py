@@ -4,6 +4,12 @@
 back?" for BOTH surfaces (R5). It holds no Qt, so the stack rules are checked
 here without a screen — the panel's widgets and the desktop sidebar are
 expected to behave exactly like these.
+
+WHAT THIS TEST DOES NOT COVER
+    The widget that drives the stack. This checks the push/pop/truncate rules
+    on a history object; that the panel's back button, the desktop sidebar and
+    the more-list actually move this history and show the right page is the
+    surface tests' job (`test_board_pages`, `test_desktop_navigation_real_qt`).
 """
 import pytest
 
