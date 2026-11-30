@@ -162,3 +162,34 @@ def test_the_tracker_measures_with_the_saved_ratio(monkeypatch):
     monkeypatch.setattr(cm, 'get_hand_pinch_ratio', lambda: 0.38)
     assert workspace_gesture.pinch_ratio() == pytest.approx(0.38)
     workspace_gesture.reload_sensitivity()
+
+
+# ── direct selection (the artboard-02 option list) ──────────────────────────
+
+def test_the_style_list_selects_one_row_directly(monkeypatch):
+    from actions import hand_display as adapter
+    values = {'style': 'skeleton'}
+
+    def _save(v):
+        # The real save normalises; the fake must too, or the refusal below
+        # would read back a value the store could never hold.
+        values['style'] = v if v in ('skeleton', 'dot', 'off') else 'skeleton'
+
+    monkeypatch.setattr(adapter, 'get_hand_display_style', lambda: values['style'])
+    monkeypatch.setattr(adapter, 'save_hand_display_style', _save)
+    assert adapter.select_style('dot') == 'dot' and values['style'] == 'dot'
+    assert adapter.select_style('nonsense') == 'skeleton', \
+        'an unknown id keeps the saved one — the page never claims a style the store refused'
+
+
+def test_the_sensitivity_stops_select_directly_and_reload(monkeypatch):
+    from actions import hand_display as adapter
+    from core import workspace_gesture
+    values = {'mode': 'balanced'}
+    monkeypatch.setattr(adapter, 'get_hand_pinch_mode', lambda: values['mode'])
+    monkeypatch.setattr(adapter, 'save_hand_pinch_mode',
+                        lambda v: values.update(mode=v))
+    reloaded = []
+    monkeypatch.setattr(workspace_gesture, 'reload_sensitivity', lambda: reloaded.append(1))
+    assert adapter.select_sensitivity('sensitive') == 'sensitive'
+    assert values['mode'] == 'sensitive' and reloaded == [1]

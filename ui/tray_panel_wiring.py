@@ -515,7 +515,7 @@ def actions_for(shell: "AmbientShell") -> dict:
         "contrast_set": lambda level: pages_actions.contrast_set(shell, level),
         "motion_toggle": lambda: pages_actions.motion_toggle(shell),
         "gesture_rebind": lambda i: pages_actions.gesture_rebind(shell, i),
-        "hand_cycle": lambda key: pages_hand_actions.run(shell, key),
+        "hand_cycle": lambda key, arg=None: pages_hand_actions.run(shell, key, arg),
         "install_mode": lambda index: pages_actions.install_mode(shell, index),
         "voice_auth_toggle": lambda on: pages_actions.voice_auth_toggle(shell, on),
         "voice_auth_enroll": lambda: pages_actions.voice_auth_enroll(shell),

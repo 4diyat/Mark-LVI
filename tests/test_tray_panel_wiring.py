@@ -354,9 +354,9 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            "sec_os_toggle", "sec_os_confirm",
                            # board 15's contrast slots, by their prefix
                            "ac_contrast",
-                           # board 30's hand-display cycles: one dispatch,
-                           # three buttons with real object names
-                           "hd_style_btn", "hd_sens_btn", "hd_fade_btn",
+                           # board 30's hand-display: one dispatch carrying
+                           # the selected id; the fade row keeps its button
+                           "hd_style", "hd_sens", "hd_fade_btn",
                            # board 11's routine controls, by prefix
                            "rt_toggle", "rt_delete", "rt_builder_create", "rt_prev", "rt_next",
                            # board 16's phone pairing controls, by prefix

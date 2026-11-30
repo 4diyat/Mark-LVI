@@ -26,22 +26,22 @@ def _refresh_panel(shell) -> None:
         panel.refresh()
 
 
-def hand_style(shell) -> bool:
-    """Skeleton → dot → off. Visual only — and the page says so."""
+def hand_style(shell, style: str) -> bool:
+    """One row of the artboard's style list. Visual only — and the page says so."""
     from actions import hand_display as adapter
 
-    following = adapter.cycle_style()
-    _say(shell, _t("ui.page.hand.style_note", style=_t(f"ui.page.hand.style.{following}")))
+    saved = adapter.select_style(str(style))
+    _say(shell, _t("ui.page.hand.style_note", style=_t(f"ui.page.hand.style.{saved}")))
     _refresh_panel(shell)
     return True
 
 
-def hand_sensitivity(shell) -> bool:
-    """The pinch threshold the tracker measures with, from the next frame."""
+def hand_sensitivity(shell, mode: str) -> bool:
+    """One stop of the artboard's Rendah-Tinggi slider; live from the next frame."""
     from actions import hand_display as adapter
 
-    following = adapter.cycle_sensitivity()
-    _say(shell, _t("ui.page.hand.sens_note", mode=_t(f"ui.page.hand.sens.{following}")))
+    saved = adapter.select_sensitivity(str(mode))
+    _say(shell, _t("ui.page.hand.sens_note", mode=_t(f"ui.page.hand.sens.{saved}")))
     _refresh_panel(shell)
     return True
 
@@ -56,11 +56,16 @@ def hand_fade(shell) -> bool:
     return True
 
 
-def run(shell, key: str) -> bool:
-    """The one `_call` dispatch for the page's three buttons."""
-    actions = {"hd_style_btn": hand_style, "hd_sens_btn": hand_sensitivity,
-               "hd_fade_btn": hand_fade}
-    action = actions.get(str(key))
-    if action is None:
-        return False
-    return action(shell)
+def run(shell, key: str, arg=None) -> bool:
+    """The one `_call` dispatch for the page's controls.
+
+    `hd_style` and `hd_sens` carry the selected id in `arg` — the artboard's
+    direct selection, not a cycle; `hd_fade_btn` steps the fade window.
+    """
+    if key == "hd_style" and arg:
+        return hand_style(shell, str(arg))
+    if key == "hd_sens" and arg:
+        return hand_sensitivity(shell, str(arg))
+    if key == "hd_fade_btn":
+        return hand_fade(shell)
+    return False

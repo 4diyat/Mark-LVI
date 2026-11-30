@@ -75,12 +75,12 @@ def main():
         for i in range(21))
     overlay.set_hand((0.5, 0.5, True))
     QTest.qWait(120)
+    from ui.pages_hand_actions import run as hand_run
     for style, name in (('skeleton', 'hand-skeleton'), ('dot', 'hand-dot'), ('off', 'hand-off')):
-        cm.get_hand_display_style = lambda s=style: s
+        assert hand_run(shell, 'hd_style', style)
         overlay._refresh()
         QTest.qWait(60)
         save(overlay._window.grab().copy(40, 485, 250, 175), name)
-    cm.get_hand_display_style = lambda: 'skeleton'
     voice_wiring.stop_voice_overlay(shell)
 
 
