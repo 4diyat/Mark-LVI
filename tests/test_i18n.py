@@ -129,6 +129,8 @@ def test_the_two_locales_are_not_the_same_file():
         # "08.00" is a clock face, not a sentence, so both locales render the
         # bare "{when}".
         "ui.briefing.at",
+        # Board 03's gauge caption. "CPU" is an acronym no locale translates.
+        "ui.kendali.diag.cpu",
         # Boards 10 & 11's widget names. "Briefing" is an Indonesian loanword
         # (KBBI); "Email" and "Hologram" are loanwords the same way — the dock
         # chip and the refusal name the widget identically in both locales.

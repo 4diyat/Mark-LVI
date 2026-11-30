@@ -246,6 +246,13 @@ def test_the_package_has_exactly_the_mockup_modules():
         # page grows a second reader for a store one already owns.
         "desktop_briefing.py",
         "desktop_devices.py",
+        # Generation-2, boards 03 & 06: the control centre and the dictation
+        # pad. The centre re-renders `diagnostics_sample`'s rings and filters
+        # the ONE memory load the panel shares; the pad is a conversation_state
+        # surface receiving the session's real STT and the qt_thread audio
+        # level — no new readers, no duplicated controls.
+        "desktop_control.py",
+        "desktop_dictation.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

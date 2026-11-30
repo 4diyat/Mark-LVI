@@ -112,6 +112,8 @@ class DesktopWorkspace:
             ('fokus', tr('Mode fokus', 'Focus mode'), 'circle-dot', True),
             ('briefing', tr('Briefing pagi', 'Morning brief'), 'sunrise', True),
             ('perangkat', tr('Perangkat', 'Devices'), 'smartphone', True),
+            ('kendali', tr('Pusat kendali', 'Control centre'), 'gauge', True),
+            ('dikte', tr('Dikte', 'Dictation'), 'mic', True),
             ('chat', tr('Obrolan', 'Chat'), 'message-circle', True),
             ('modules', tr('Modul', 'Modules'), 'layout-grid', True),
             ('history', tr('Riwayat', 'History'), 'clock-3', True),
@@ -190,9 +192,14 @@ class DesktopWorkspace:
         self.briefing = BriefingPage(self.shell, self.window)
         from ui.desktop_devices import DevicesPage
         self.perangkat = DevicesPage(self.shell, self.window)
+        from ui.desktop_control import ControlPage
+        self.kendali = ControlPage(self.shell, self.window)
+        from ui.desktop_dictation import DictationPage
+        self.dikte = DictationPage(self.shell, self.window)
         self.pages = {'dashboard': self._dashboard(), 'beranda': self.beranda,
                       'fokus': self.fokus, 'atur': self.atur, 'briefing': self.briefing,
-                      'perangkat': self.perangkat, 'modules': self.modules,
+                      'perangkat': self.perangkat, 'kendali': self.kendali,
+                      'dikte': self.dikte, 'modules': self.modules,
                       'history': self.history, 'memory': self.memory, 'security': self.security,
                       'routines': self.routines, 'tools': self.tools, 'settings': self.settings, 'welcome': self.welcome}
         # R11: each page assembles its own three-band frame (fixed head, scrolling
@@ -314,6 +321,9 @@ class DesktopWorkspace:
         beranda = getattr(self, 'beranda', None)
         if beranda is not None and hasattr(beranda, 'update_metrics'):
             beranda.update_metrics(cpu, ram)
+        kendali = getattr(self, 'kendali', None)
+        if kendali is not None and hasattr(kendali, 'update_metrics'):
+            kendali.update_metrics(cpu, ram)
 
     def current_page(self):
         return tuple(self.pages)[self.stack.currentIndex()]
@@ -344,6 +354,10 @@ class DesktopWorkspace:
             self.briefing.refresh()
         if page == 'perangkat':
             self.perangkat.refresh()
+        if page == 'kendali':
+            self.kendali.refresh()
+        if page == 'dikte':
+            self.dikte.refresh()
         self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)
@@ -368,6 +382,10 @@ class DesktopWorkspace:
             self.briefing.refresh()
         if page == 'perangkat':
             self.perangkat.refresh()
+        if page == 'kendali':
+            self.kendali.refresh()
+        if page == 'dikte':
+            self.dikte.refresh()
         self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)

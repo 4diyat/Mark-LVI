@@ -13,7 +13,9 @@ def publish(shell, role, text):
     if rows is None:
         rows = []; shell._session_messages = rows
     rows.append(message); del rows[:-100]
-    for attr in ('_main_surface', '_panel'):
+    # `_desktop_dictation` is board 06's dictation pad: the user's own words
+    # ARE the dictation, so it joins the same fan-out the other surfaces use.
+    for attr in ('_main_surface', '_panel', '_desktop_dictation'):
         surface = getattr(shell, attr, None)
         if surface is None:
             continue
