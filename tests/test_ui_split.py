@@ -240,6 +240,12 @@ def test_the_package_has_exactly_the_mockup_modules():
         # the page's pure reader (voice gate, the gate's real session policy,
         # the audit log); desktop_security is the re-skinned artboard-04 page.
         "security_data.py",
+        # Generation-2, boards 05 & 07: the morning brief and the connected
+        # devices. Both read the stores through `widget_data`'s readers —
+        # today's routines and the dashboard server's pairing truth — so no
+        # page grows a second reader for a store one already owns.
+        "desktop_briefing.py",
+        "desktop_devices.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

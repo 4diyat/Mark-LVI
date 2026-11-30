@@ -110,6 +110,8 @@ class DesktopWorkspace:
             ('dashboard', tr('Beranda', 'Home'), 'house', True),
             ('beranda', tr('Beranda Widget', 'Widget home'), 'sparkles', True),
             ('fokus', tr('Mode fokus', 'Focus mode'), 'circle-dot', True),
+            ('briefing', tr('Briefing pagi', 'Morning brief'), 'sunrise', True),
+            ('perangkat', tr('Perangkat', 'Devices'), 'smartphone', True),
             ('chat', tr('Obrolan', 'Chat'), 'message-circle', True),
             ('modules', tr('Modul', 'Modules'), 'layout-grid', True),
             ('history', tr('Riwayat', 'History'), 'clock-3', True),
@@ -184,8 +186,13 @@ class DesktopWorkspace:
         self.fokus = FocusPage(self)
         from ui.widget_prefs_page import PrefsPage
         self.atur = PrefsPage(self)
+        from ui.desktop_briefing import BriefingPage
+        self.briefing = BriefingPage(self.shell, self.window)
+        from ui.desktop_devices import DevicesPage
+        self.perangkat = DevicesPage(self.shell, self.window)
         self.pages = {'dashboard': self._dashboard(), 'beranda': self.beranda,
-                      'fokus': self.fokus, 'atur': self.atur, 'modules': self.modules,
+                      'fokus': self.fokus, 'atur': self.atur, 'briefing': self.briefing,
+                      'perangkat': self.perangkat, 'modules': self.modules,
                       'history': self.history, 'memory': self.memory, 'security': self.security,
                       'routines': self.routines, 'tools': self.tools, 'settings': self.settings, 'welcome': self.welcome}
         # R11: each page assembles its own three-band frame (fixed head, scrolling
@@ -333,6 +340,10 @@ class DesktopWorkspace:
             self.atur.refresh()
         if page == 'fokus':
             self.fokus.enter()
+        if page == 'briefing':
+            self.briefing.refresh()
+        if page == 'perangkat':
+            self.perangkat.refresh()
         self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)
@@ -353,6 +364,10 @@ class DesktopWorkspace:
             self.atur.refresh()
         if page == 'fokus':
             self.fokus.enter()
+        if page == 'briefing':
+            self.briefing.refresh()
+        if page == 'perangkat':
+            self.perangkat.refresh()
         self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)

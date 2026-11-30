@@ -125,6 +125,10 @@ def test_the_two_locales_are_not_the_same_file():
         # (KBBI) spelled exactly like the English one — the card title is the
         # same word both locales show.
         "ui.beranda.agenda.title",
+        # Board 05's agenda-row time. The substitution IS the text: a row's
+        # "08.00" is a clock face, not a sentence, so both locales render the
+        # bare "{when}".
+        "ui.briefing.at",
         # Boards 10 & 11's widget names. "Briefing" is an Indonesian loanword
         # (KBBI); "Email" and "Hologram" are loanwords the same way — the dock
         # chip and the refusal name the widget identically in both locales.

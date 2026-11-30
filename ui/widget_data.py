@@ -1,4 +1,9 @@
-"""Widget-home data — what each Beranda Widget card can truthfully say.
+"""Widget-page data — what each generation-2 page's cards can truthfully say.
+
+ONE READER PER STORE, SHARED BY THE GEN-2 PAGES: the Beranda dashboard, Mode
+Fokus, Briefing Pagi and Perangkat Terhubung all read through here, so two
+pages cannot disagree about the same store and a new reader cannot quietly
+duplicate an existing one.
 
 BOARD 09 (`design/redesign2/artboard-09.jpg`), UNDER THE AGREED OMIT RULE:
     a widget without a backend is not drawn. The artboard's Rumah pintar,
@@ -201,3 +206,76 @@ def verified_chip() -> dict | None:
     from memory.config_manager import get_user_name
     name = str(_safe(get_user_name, '') or 'Anda')
     return {'label': f'Terverifikasi: {name}'}
+
+# ── briefing page (board 05): the greeting, and today's routines ────────────
+
+def greeting(now=None) -> dict:
+    """The artboard's "Selamat pagi, Adi" — the real clock's period + name."""
+    from memory.config_manager import get_user_name
+    moment = now or _local_now()
+    hour = moment.hour
+    if hour < 11:
+        period = 'pagi'
+    elif hour < 15:
+        period = 'siang'
+    elif hour < 19:
+        period = 'sore'
+    else:
+        period = 'malam'
+    name = str(_safe(get_user_name, '') or '').strip()
+    return {'period': period, 'name': name or 'Anda'}
+
+
+def today_agenda(limit: int = 3, now=None) -> list[tuple[str, str, str]]:
+    """Today's routines as (HH.MM, name, payload), soonest first.
+
+    The same ONE routine store `agenda_rows` reads; today's fire moments only.
+    The NAME travels with the payload: the artboard rows label a routine by
+    what the user called it, and the payload stays available as the detail.
+    """
+    from core import routines as routine_policy
+    from memory.routine_store import default_store
+
+    def _read():
+        moment = now or _local_now()
+        rows = []
+        for routine in default_store().all():
+            when = _safe(lambda schedule=routine.schedule:
+                         routine_policy.next_fire(schedule, moment), None)
+            if when is None or when.date() != moment.date():
+                continue
+            rows.append((when, str(routine.name or ''),
+                         str(routine.payload or '')))
+        rows.sort(key=lambda row: row[0])
+        return [(when.strftime('%H.%M'), name, payload)
+                for when, name, payload in rows[:max(0, int(limit))]]
+    return _safe(_read, [])
+
+
+# ── devices page (board 07): the pairing truth the dashboard server holds ───
+
+def pairing_state(shell) -> dict:
+    """What the dashboard server REALLY holds, or its honest absence.
+
+    The server (started at boot when its dependencies exist) owns the one-time
+    pairing keys (`new_key`) and the device sessions phones actually open.
+    There are no named devices to show — the sessions are tokens — so a page
+    shows a COUNT, and no server means exactly that sentence.
+    """
+    dash = getattr(shell, '_dashboard', None)
+    if dash is None:
+        return {'dashboard': False, 'sessions': 0, 'code': None}
+    sessions = getattr(dash, '_device_sessions', {}) or {}
+    return {'dashboard': True, 'sessions': len(sessions), 'code': None}
+
+
+def mint_pairing_code(shell) -> str | None:
+    """A REAL one-time pairing code from the server, or None when it is off.
+
+    The code this returns is consumable by the dashboard's /login — minting a
+    local one the server would reject would be a fake.
+    """
+    dash = getattr(shell, '_dashboard', None)
+    if dash is None:
+        return None
+    return _safe(dash.new_key, None)

@@ -58,8 +58,7 @@ class SecurityPage(QWidget):
         self.setObjectName('gen2Verif')
         # Sizes come from the desktop scale (the token contract); colours from
         # the generation-2 palette this page adopts.
-        self.setStyleSheet(
-            f"QWidget#gen2Verif {{ background:{'#171719'}; }}"
+        card_sheet = (
             f"QFrame#gen2Card {{ background:#202126; border:1px solid #2c2d31;"
             f" border-radius:{GLASS_RADIUS}px; }}"
             "QFrame#gen2Row { background:#232529; border:1px solid #33353a;"
@@ -166,6 +165,9 @@ class SecurityPage(QWidget):
         self.columns.addLayout(right, 6)
         body.addLayout(self.columns)
         desktop_frame(self, head=head, body=body)
+        # See briefing: target the post-frame objectName, or the rule never matches.
+        self.setStyleSheet(
+            f"QWidget#desktopPage {{ background:{'#171719'}; }}" + card_sheet)
 
     # ── the truth, painted ──────────────────────────────────────────────────
 
