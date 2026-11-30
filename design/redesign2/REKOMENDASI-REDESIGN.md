@@ -73,6 +73,18 @@ bertahap di PR #104, satu artboard per commit dengan fidelity terhadap JPG
     muncul otomatis → ganti grup menggambar daftar kosong; fix `show()`
     di `build_group_list` + tes regresi visibility. Capture:
     snapshots/tray-more-{ingat,kenali,atur}.png.
+  - Bug-hunt menyeluruh (SELESAI): boot+panel 17 halaman & desktop 18
+    halaman × 2 ronde, lifecycle open/close 3 siklus, visibility baris
+    grup, placeholder i18n 147 kunci, deeplink rejection, sweep
+    [JARVIS] stdout — SEMUA BERSIH. SATU BUG DIPERBAKI: perintah widget
+    ("buka briefing", "mode fokus") sebelum workspace pertama dibuka
+    HILANG TANPA JAWABAN — `intercept`/`take` tetap mengklaim baris
+    padahal `apply` gagal (workspace None, hanya print). Fix di
+    ui/widget_command.py: klaim HANYA bila apply sukses; bar tidak
+    ditutup bila workspace belum ada (garis lanjut ke sesi). +6 tes
+    (tests/test_widget_command_delivery.py). providers._tests & boot
+    main.py butuh modul `google`/PortAudio — keterbatasan sandbox, bukan
+    bug aplikasi.
 Generasi-1 (`design/redesign/`, artboard-*.png, §3–§4 REKOMENDASI-REDESIGN.md
 versi lama) tetap hidup di aplikasi sampai tiap permukaan di-skin ulang.
 

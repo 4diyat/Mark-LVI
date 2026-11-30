@@ -115,10 +115,15 @@ def take(shell, bar, line) -> bool:
     """The command bar's widget branch. True = the line was a widget command.
 
     The bar closes and the workspace answers — the session never sees the
-    line, and the focus page's own response line is the receipt.
+    line, and the focus page's own response line is the receipt. A workspace
+    that was never opened has no truth to change: the bar stays open and the
+    line is handed back, so the session answers instead of the command
+    disappearing into a printed skip the user never sees.
     """
     action = parse(line)
     if action is None:
+        return False
+    if getattr(shell, "_desktop_workspace", None) is None:
         return False
     bar.close()
     apply(shell, action)
@@ -128,10 +133,14 @@ def take(shell, bar, line) -> bool:
 def intercept(shell, text) -> bool | None:
     """For the live bar's submit closure: True when the line was ours.
 
-    None hands the line back to the session unchanged.
+    None hands the line back to the session unchanged. A claimed line whose
+    workspace was never opened is NOT ours to keep: `apply` prints the skip
+    and changes nothing, so returning True here would make the bar drop the
+    line with no answer from anywhere — the session gets it instead.
     """
     action = parse(text)
     if action is None:
         return None
-    apply(shell, action)
+    if not apply(shell, action):
+        return None
     return True
