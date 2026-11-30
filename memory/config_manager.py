@@ -389,6 +389,74 @@ def save_desktop_mode(mode: str) -> None:
     _save_flag("desktop_mode", s if s in DESKTOP_MODES else "chat")
 
 
+# ── Hand display (generation-2 artboard: Status Tangan + Pengaturan) ─────────
+# HOW THE HAND LOOKS on the voice overlay's camera tile, and the two knobs the
+# page cycles. All three are VISUAL-ONLY settings: the gesture policy and the
+# pointer bridge consume the same samples whatever the style is, so "off"
+# means "not drawn", never "not working". The camera tile itself — preview and
+# its privacy chip — always draws while tracking runs: the artboard's rule
+# that the camera indicator is visible even when the hand is not.
+HAND_DISPLAY_STYLES = ("skeleton", "dot", "off")
+
+# The pinch threshold as a RATIO of palm size (`core.workspace_gesture`:
+# pinch = distance < palm * ratio). The artboard's "sensitivitas gestur".
+# A smaller ratio needs a tighter pinch. Cached by the consumer and reloaded
+# when saved — the sample loop must not read a file every frame.
+HAND_PINCH_MODES = ("sensitive", "balanced", "relaxed")
+HAND_PINCH_RATIOS = {"sensitive": 0.30, "balanced": 0.38, "relaxed": 0.50}
+
+
+def get_hand_display_style() -> str:
+    v = str(load_api_keys().get("hand_display_style", "skeleton")).strip().lower()
+    return v if v in HAND_DISPLAY_STYLES else "skeleton"
+
+
+def save_hand_display_style(style: str) -> None:
+    s = str(style or "").strip().lower()
+    _save_flag("hand_display_style", s if s in HAND_DISPLAY_STYLES else "skeleton")
+
+
+def get_hand_pinch_mode() -> str:
+    v = str(load_api_keys().get("hand_pinch_mode", "balanced")).strip().lower()
+    return v if v in HAND_PINCH_MODES else "balanced"
+
+
+def get_hand_pinch_ratio() -> float:
+    return HAND_PINCH_RATIOS[get_hand_pinch_mode()]
+
+
+def save_hand_pinch_mode(mode: str) -> None:
+    s = str(mode or "").strip().lower()
+    _save_flag("hand_pinch_mode", s if s in HAND_PINCH_MODES else "balanced")
+
+
+def get_hand_fade_seconds() -> float:
+    """How long the last hand lingers after it leaves the frame, in seconds.
+
+    The artboard's "waktu hilang otomatis" (~1 s fade-out). Clamped: 0 is an
+    instant cut, and anything past three seconds would show a frozen hand —
+    a picture of a hand that is no longer there, which is the one lie a
+    decay must not tell.
+    """
+    try:
+        value = float(load_api_keys().get("hand_fade_seconds", 1.0))
+    except Exception:  # noqa: BLE001 — a broken value is the default, not a crash
+        return 1.0
+    if value != value:  # NaN
+        return 1.0
+    return max(0.0, min(3.0, value))
+
+
+def save_hand_fade_seconds(seconds: float) -> None:
+    try:
+        value = float(seconds)
+    except (TypeError, ValueError):
+        value = 1.0
+    if value != value:
+        value = 1.0
+    _save_flag("hand_fade_seconds", max(0.0, min(3.0, value)))
+
+
 # ── Interface mode ───────────────────────────────────────────────────────────
 # HOW MUCH OF THE SCREEN JARVIS TAKES.
 #

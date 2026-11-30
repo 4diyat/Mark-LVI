@@ -106,7 +106,7 @@ def test_every_registered_page_has_a_builder_and_a_painter():
     from ui.page_registry import PAGE_KEYS
 
     # `page_keys()` includes "more" — it is built like any other page. The
-    # registry's PAGE_KEYS is the thirteen the more-list LINKS to, and a row that
+    # registry's PAGE_KEYS is the pages the more-list LINKS to, and a row that
     # opened the list you are already on would be a row that does nothing.
     built = set(pages_build.page_keys()) - {"more"}
     assert built == set(PAGE_KEYS), (
@@ -115,6 +115,11 @@ def test_every_registered_page_has_a_builder_and_a_painter():
 
     painters = {name for name in dir(pages_paint)
                 if name.startswith("paint_") and callable(getattr(pages_paint, name))}
+    # The generation-2 pages paint from `pages_hand_paint` — `pages_paint` sits
+    # exactly at its ceiling, and `tray_paint` resolves there as a fallback.
+    from ui import pages_hand_paint
+    painters |= {name for name in dir(pages_hand_paint)
+                 if name.startswith("paint_") and callable(getattr(pages_hand_paint, name))}
     from ui.tray_paint import _PAGE_PAINTERS
 
     for key in PAGE_KEYS:
@@ -479,70 +484,6 @@ def test_board_12_search_refreshes_the_page(panel_module, monkeypatch):
         "the hits were stored and the page was not repainted")
 
 
-# ── board 14: no guest control, and the counts are the gate's ───────────────
-
-def test_board_14_counts_are_the_risk_policys(panel_module, monkeypatch):
-    from core import risk_policy
-    from ui import pages_admin
-
-    monkeypatch.setattr(risk_policy, "registered",
-                        lambda: {"a": "safe", "b": "safe", "c": "risky"})
-    counts = pages_admin.level_counts()
-    assert counts["safe"] == 2 and counts["risky"] == 1 and counts["medium"] == 0, counts
-
-
-def test_board_14_names_the_levels_the_gate_returns():
-    from core import risk_policy
-    from ui import pages_admin
-
-    names = [row[0] for row in pages_admin.levels()]
-    assert names == list(risk_policy.LEVELS), (
-        f"the page draws {names}, the gate returns {list(risk_policy.LEVELS)}")
-
-
-def test_board_14_level_cards_draw_the_artboards_glyph(panel_module):
-    """b14 draws a glyph at each level card's right edge (mx=404).
-
-    A tick for Aman, an undo arrow for Sedang, an exclamation for Berisiko —
-    the marker that says which policy the row carries. The cards had the
-    name, note and count but never the glyph the artboard draws.
-    """
-    tray_panel, tray_paint = panel_module
-    panel = tray_panel.TrayPanel({})
-    panel.open()
-    panel.set_page("security")
-    tray_paint.paint(panel, panel.snapshot)
-
-    # The three levels, in the order `levels()` returns them: safe, medium, risky.
-    glyphs = [panel._labels[f"sec_glyph:{i}"].text() for i in range(3)]
-    assert glyphs == ["✓", "↶", "!"], f"glyphs {glyphs} != the artboard's tick/undo/exclamation"
-    # Each glyph sits at the card's right edge, where b14 draws it (mx=404).
-    for i in range(3):
-        glyph = panel._labels[f"sec_glyph:{i}"]
-        assert glyph.x() >= 390, "the glyph is off the card's right edge"
-
-
-def test_board_14_os_control_switch_is_gated_and_confirm_arms_it(panel_module,
-                                                                 monkeypatch):
-    """The OS-control switch draws a toggle + confirm; the policy gates it."""
-    from core import os_control
-
-    tray_panel, tray_paint = panel_module
-    panel = tray_panel.TrayPanel({})
-    panel.open()
-    panel.set_page("security")
-    tray_paint.paint(panel, panel.snapshot)
-
-    assert "sec_os_toggle" in panel._buttons, "the switch must be drawn"
-    assert "sec_os_confirm" in panel._buttons, "the physical confirm must be drawn"
-    assert "va_card" in panel._labels, "VERIFIKASI SUARA is on the guest card"
-
-    # the policy refuses a bare enable, allows a confirmed one, always allows disable.
-    assert os_control.request(False, True, confirmed=False).allowed is False
-    assert os_control.request(False, True, confirmed=True).allowed is True
-    assert os_control.request(True, False, confirmed=False).allowed is True
-
-
 # ── board 15: three real settings ───────────────────────────────────────────
 
 def test_board_15_language_switch_reports_what_took_effect(monkeypatch):
@@ -872,7 +813,7 @@ def test_the_more_page_has_a_button_for_every_board_page(panel_module):
     selected; the union across all groups must still reach every page.
     """
     tray_panel, tray_paint = panel_module
-    from ui.page_registry import GROUPS, PAGE_KEYS, group_pages
+    from ui.page_registry import GROUPS, PAGE_KEYS, ROUTES, group_pages
 
     panel = tray_panel.TrayPanel({})
     panel.open()
@@ -886,7 +827,9 @@ def test_the_more_page_has_a_button_for_every_board_page(panel_module):
         for key in group_pages(group):
             assert f"more:{key}" in panel._buttons, f"{key} has no more row in {group}"
             seen.add(key)
-    assert seen == set(PAGE_KEYS), f"the more page cannot reach {set(PAGE_KEYS) - seen}"
+    # Routes and pages are both rows of the list; the union must reach both.
+    assert seen == set(PAGE_KEYS) | {row[0] for row in ROUTES}, (
+        f"the more page cannot reach {set(PAGE_KEYS) | {row[0] for row in ROUTES} - seen}")
 
 
 def test_pressing_a_more_row_opens_that_page(panel_module):
@@ -905,6 +848,122 @@ def test_pressing_a_more_row_opens_that_page(panel_module):
     assert panel.page == "access"
 
 
+def test_pressing_a_route_row_opens_the_desktop_at_that_page(panel_module):
+    """A route row is not a panel page: it opens the DESKTOP workspace.
+
+    The generation-2 redesign moved these boards to the desktop window; the
+    menu row must hand over the route's own target page — registry data, so
+    the menu and the desktop navigation cannot disagree. Clicking must NOT
+    change `panel.page`: the panel has no such page, and claiming it did
+    would be a lie on the panel's own back button.
+    """
+    tray_panel, tray_paint = panel_module
+    from ui.page_registry import GROUP_INGAT, ROUTE_TARGET
+
+    opened = []
+    panel = tray_panel.TrayPanel({"open_gen2": lambda page: opened.append(page)})
+    panel.open()
+    panel.set_page("more")
+    tray_paint.paint(panel, panel.snapshot)
+
+    panel.select_more_group(GROUP_INGAT)
+    tray_paint.paint(panel, panel.snapshot)
+    panel._buttons["more:r_briefing"].clicked.emit()
+    assert opened == [ROUTE_TARGET["r_briefing"]], opened
+    assert opened == ["briefing"]
+    assert panel.page != "r_briefing"
+
+
+def test_every_route_row_calls_open_gen2_its_own_target(panel_module):
+    """All nine routes wired the same way: click → the row's own page.
+
+    One wired row would prove nothing about the other eight — the target is
+    per-row data, so each row is clicked and its target checked against the
+    registry, not against a copy of the list.
+    """
+    tray_panel, tray_paint = panel_module
+    from ui.page_registry import GROUPS, ROUTE_TARGET, group_pages
+
+    for group, _label_key in GROUPS:
+        for key in group_pages(group):
+            if key not in ROUTE_TARGET:
+                continue
+            opened = []
+            panel = tray_panel.TrayPanel(
+                {"open_gen2": lambda page: opened.append(page)})
+            panel.open()
+            panel.set_page("more")
+            tray_paint.paint(panel, panel.snapshot)
+            panel.select_more_group(group)
+            tray_paint.paint(panel, panel.snapshot)
+            panel._buttons[f"more:{key}"].clicked.emit()
+            assert opened == [ROUTE_TARGET[key]], f"{key} opened {opened}"
+
+
+def test_switching_groups_shows_the_new_rows(panel_module):
+    """A group switch must not draw an empty list.
+
+    A child widget created under an ALREADY-VISIBLE parent is not shown
+    automatically — the first build's rows inherit the hidden page and appear
+    with it, a switch's rows stay invisible until shown. Found by the
+    offscreen capture (which photographs exactly what a user gets): after the
+    switch, every row of the new group is visible on screen, not just present
+    in the widget store.
+    """
+    tray_panel, tray_paint = panel_module
+    from ui.page_registry import GROUP_ATUR, group_pages
+
+    panel = tray_panel.TrayPanel({})
+    panel.open()
+    panel.set_page("more")
+    tray_paint.paint(panel, panel.snapshot)
+    assert panel.select_more_group(GROUP_ATUR)
+    tray_paint.paint(panel, panel.snapshot)
+    for key in group_pages(GROUP_ATUR):
+        button = panel._buttons[f"more:{key}"]
+        assert button.isVisible(), f"{key} is built but not shown after the switch"
+        assert button.geometry().y() >= 0, f"{key} is off the list"
+
+
+def test_a_route_row_without_a_handler_says_so_and_does_not_move(panel_module):
+    """An unwired route must not look like navigation.
+
+    `_call` notes the missing handler; the panel stays on the more page and
+    no page is invented. This pins the failure mode so a silent `page` jump
+    cannot come back.
+    """
+    tray_panel, tray_paint = panel_module
+    from ui.page_registry import GROUP_ATUR
+
+    panel = tray_panel.TrayPanel({})          # no open_gen2 handler at all
+    panel.open()
+    panel.set_page("more")
+    tray_paint.paint(panel, panel.snapshot)
+    panel.select_more_group(GROUP_ATUR)
+    tray_paint.paint(panel, panel.snapshot)
+    panel._buttons["more:r_security"].clicked.emit()
+    assert panel.page == "more"
+
+
+def test_the_security_route_replaces_the_board_14_page(panel_module):
+    """Verifikasi & Izin is a route now: the panel page is gone.
+
+    `set_page("security")` must refuse — the panel has no board-14 page to
+    show — and the route row must exist in ATUR pointing at the desktop's
+    security page. The desktop owns the flow (voice verification, OS
+    control); a second panel copy of it would drift.
+    """
+    tray_panel, _tray_paint = panel_module
+    from ui.page_registry import ROUTE_TARGET
+
+    panel = tray_panel.TrayPanel({})
+    panel.open()
+    assert panel.set_page("security") is False
+    assert panel.page != "security"
+    assert ROUTE_TARGET["r_security"] == "security"
+    assert "security" not in panel._pages
+
+
 def test_the_more_list_names_the_board_each_page_implements(panel_module):
     """The board number is how a reader checks a page against the sheet.
 
@@ -912,7 +971,8 @@ def test_the_more_list_names_the_board_each_page_implements(panel_module):
     group it belongs to — switching groups must show exactly that group's rows.
     """
     tray_panel, tray_paint = panel_module
-    from ui.page_registry import GROUPS, PAGE_BOARD, PAGES, group_pages
+    from ui.page_registry import (GROUPS, PAGE_BOARD, PAGES, ROUTE_BOARD,
+                                  ROUTES, group_pages, is_route)
 
     panel = tray_panel.TrayPanel({})
     panel.open()
@@ -924,12 +984,13 @@ def test_the_more_list_names_the_board_each_page_implements(panel_module):
         assert panel.select_more_group(group)
         tray_paint.paint(panel, panel.snapshot)
         for key in group_pages(group):
+            board = ROUTE_BOARD[key] if is_route(key) else PAGE_BOARD[key]
             text = panel._labels[f"more_board:{key}"].text()
-            assert f"{PAGE_BOARD[key]:02d}" in text, (
-                f"{key} shows {text!r}, not board {PAGE_BOARD[key]:02d}")
+            assert f"{board:02d}" in text, (
+                f"{key} shows {text!r}, not board {board:02d}")
             seen.add(key)
-    # Every registry page is shown in exactly one group.
-    assert seen == {row[0] for row in PAGES}
+    # Every registry page and route is shown in exactly one group.
+    assert seen == {row[0] for row in PAGES} | {row[0] for row in ROUTES}
 
 
 # ── the ruling that held before this round and must hold after ──────────────
@@ -1202,100 +1263,6 @@ def test_routine_store_unavailable_is_not_reported_as_empty(panel_module, monkey
     assert 'tidak diketahui' in panel._labels['subtitle'].text().lower()
     assert not panel._buttons['rt_toggle:0'].isVisible()
     assert not panel._buttons['rt_delete:0'].isVisible()
-
-
-# ── board 14: the gate activity rows and the stage-5 artboard additions ─────
-
-def test_gate_activity_reads_the_audit_log_and_translates_outcomes(monkeypatch):
-    """AKTIVITAS GERBANG is the audit log the execution gate already writes.
-
-    The newest three records, newest first; `done`/`requested`/`run`/
-    `unverified` draw as allowed, `awaiting`/`held` as awaiting (a person
-    still has to press something), `failed` as failed. A broken log is an
-    empty list, never a row invented to fill the artboard's three lines.
-    """
-    from core import audit_log
-    from ui import pages_admin
-
-    class FakeLog:
-        def __init__(self, records):
-            self._records = records
-
-        def entries(self, limit=None):
-            return self._records[-limit:] if limit else self._records
-
-    records = [
-        {"tool": "save_memory", "level": "safe", "outcome": "done", "at": "t1"},
-        {"tool": "os_control", "level": "risky", "outcome": "awaiting", "at": "t2"},
-        {"tool": "screen_process", "level": "safe", "outcome": "requested", "at": "t3"},
-        {"tool": "clipboard_read", "level": "medium", "outcome": "failed", "at": "t4"},
-    ]
-    monkeypatch.setattr(audit_log, "shared", lambda: FakeLog(records))
-    rows = pages_admin.gate_activity(3)
-    assert [(row["tool"], row["state"]) for row in rows] == [
-        ("clipboard_read", "failed"), ("screen_process", "allowed"),
-        ("os_control", "awaiting")]
-
-    class BrokenLog:
-        def entries(self, limit=None):
-            raise RuntimeError("unreadable")
-
-    monkeypatch.setattr(audit_log, "shared", lambda: BrokenLog())
-    assert pages_admin.gate_activity(3) == []
-
-
-def test_board_14_paints_gate_rows_and_led_dots(panel_module, monkeypatch):
-    """The security page's gate rows name real tools with the real states."""
-    from core import audit_log
-    from ui import pages_admin
-
-    class FakeLog:
-        def __init__(self, records):
-            self._records = records
-
-        def entries(self, limit=None):
-            return self._records[-limit:] if limit else self._records
-
-    monkeypatch.setattr(
-        audit_log, "shared",
-        lambda: FakeLog([
-            {"tool": "save_memory", "level": "safe", "outcome": "done"},
-            {"tool": "os_control", "level": "risky", "outcome": "awaiting"},
-        ]))
-    tray_panel, tray_paint = panel_module
-    panel = tray_panel.TrayPanel({})
-    panel.open()
-    panel.set_page("security")
-    tray_paint.paint(panel, panel.snapshot)
-
-    # Newest first: os_control was recorded after save_memory.
-    assert panel._labels["sec_gate_name:0"].text() == "os_control"
-    assert panel._labels["sec_gate_state:0"].text() == "Menunggu konfirmasi"
-    assert panel._labels["sec_gate_name:1"].text() == "save_memory"
-    assert panel._labels["sec_gate_state:1"].text() == "Diizinkan"
-    # Row three stays empty: the log has two records, not three.
-    assert panel._labels["sec_gate_name:2"].text() == ""
-    # The LED dots carry the state colour, and the closing note is the
-    # artboard's own sentence.
-    assert panel._labels["sec_gate_led:0"].styleSheet() != ""
-    assert panel._labels["sec_note_bottom"].text() == (
-        "Mode Tamu dihapus dari produk — verifikasi identitas suara "
-        "menggantikannya.")
-    _ = pages_admin
-
-
-def test_board_14_voice_card_draws_the_artboards_status_pill(panel_module):
-    """VERIFIKASI SUARA carries the pill hard against the card's top-right."""
-    tray_panel, tray_paint = panel_module
-    panel = tray_panel.TrayPanel({})
-    panel.open()
-    panel.set_page("security")
-    tray_paint.paint(panel, panel.snapshot)
-
-    pill = panel._labels["va_pill"]
-    assert pill.x() >= 300 and pill.y() >= 190, "the pill hugs the card's top-right"
-    # No voiceprint exists in this store: the honest word is the off one.
-    assert pill.text() == "Nonaktif"
 
 
 # ── board 9: the search pill filters the store it lists ─────────────────────

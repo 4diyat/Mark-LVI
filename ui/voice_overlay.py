@@ -33,15 +33,16 @@ WHAT IS UNPROVEN HERE, SAID HERE
 """
 from __future__ import annotations
 
+import time
 from typing import Callable
 
 # The artboard's numbers. The tile and the hand geometry moved to
 # `ui/voice_hand` with the 600-line split; the rest stay here because they are
 # this file's rules.
 from ui.voice_hand import (                     # noqa: E402 — after the docstring
-    CAMERA, REFERENCE, Hand, hand_from_sample, hand_point, pose_of, tile_rect,
+    CAMERA, REFERENCE, Hand, answer, audio_level, camera_available,
+    hand_from_sample, hand_point, pause, pose_of, tile_rect, transcript,
 )
-
 EDGE_PX = 2                 # the cyan border, in artboard pixels
 EDGE_OPACITY = 0.45
 GLOW_MAX_OPACITY = 0.10     # restrained edge glow
@@ -186,6 +187,7 @@ class VoiceOverlay:
         self._error = ""
         self._hand = Hand()
         self._has_hand = False
+        self._hand_lost_at = None   # the fade's clock: when the hand left the frame
         self._transcript = ""
         self._answer = ""
         self._audio_level = 0.0
@@ -245,38 +247,38 @@ class VoiceOverlay:
         self._refresh()
 
     def set_hand(self, sample) -> None:
-        """The newest camera sample, or None. Never blocks, never raises."""
+        """The newest camera sample, or None. Never blocks, never raises.
+
+        THE FADE (generation-2): a loss keeps the LAST hand and stamps when it
+        left; the painter decays it to zero. A fresh sample clears the stamp.
+        The pause still cuts instantly — a decision, not a lost hand.
+        """
+        was_present = bool(getattr(self, '_has_hand', False))
         self._has_hand = sample is not None
-        self._hand = hand_from_sample(sample)
+        if self._has_hand:
+            self._hand_lost_at = None
+            self._hand = hand_from_sample(sample)
+        elif was_present:
+            self._hand_lost_at = time.monotonic()
         self._refresh()
 
     def set_transcript(self, text: str) -> None:
-        self._transcript = str(text or "")
-        self._refresh()
+        transcript(self, text)
 
     def set_answer(self, text: str) -> None:
-        self._answer = str(text or "")
-        self._refresh()
+        answer(self, text)
 
     def set_camera_available(self, available: bool) -> None:
-        self._camera_available = bool(available)
-        self._refresh()
+        camera_available(self, available)
 
     def set_audio_level(self, level) -> None:
-        from ui.voice_mode_button import audio_level
-        from ui.voice_orb import audio
-        audio(self, audio_level(level))
-        self._refresh()
+        audio_level(self, level)
 
     def set_gestures_paused(self, paused: bool) -> None:
         """Ctrl+Alt+G. Pausing gestures does NOT close the overlay: the user is
         still talking to it, and taking the transcript away because they stopped
         waving would be answering a question they did not ask."""
-        self._gestures_paused = bool(paused)
-        if self._gestures_paused:
-            self._has_hand = False
-            self._hand = Hand()
-        self._refresh()
+        pause(self, paused)
 
     # ── lifecycle ────────────────────────────────────────────────────────────
 

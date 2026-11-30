@@ -428,16 +428,7 @@ def paint_help(panel, snap) -> None:
     panel._buttons["hp_dictate_tools"].setText(_t("ui.page.help.open_tools"))
 
 
-# ── boards 14, 15, 16, 18, 21, 22 ────────────────────────────────────────────
-
-def paint_security(panel, snap) -> None:
-    """Board 14. The painter lives in `ui/pages_security.py` — pages_paint
-    crossed the 600-line ceiling when the artboard's gate activity, LED dots
-    and status pill arrived; the split is the ceiling doing its job."""
-    from ui.pages_security import paint_security as paint
-
-    paint(panel, snap)
-
+# ── boards 15, 16, 18, 21, 22 ────────────────────────────────────────────────
 
 def paint_access(panel, snap) -> None:
     from ui import pages_admin

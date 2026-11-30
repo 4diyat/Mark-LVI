@@ -108,6 +108,14 @@ class DesktopWorkspace:
         self.buttons = {}
         specs = [
             ('dashboard', tr('Beranda', 'Home'), 'house', True),
+            ('beranda', tr('Beranda Widget', 'Widget home'), 'sparkles', True),
+            ('fokus', tr('Mode fokus', 'Focus mode'), 'circle-dot', True),
+            ('briefing', tr('Briefing pagi', 'Morning brief'), 'sunrise', True),
+            ('perangkat', tr('Perangkat', 'Devices'), 'smartphone', True),
+            ('kendali', tr('Pusat kendali', 'Control centre'), 'gauge', True),
+            ('dikte', tr('Dikte', 'Dictation'), 'mic', True),
+            ('gestur', tr('Suara + Gestur', 'Voice & gesture'), 'hand', True),
+            ('hologram', tr('Hologram 3D', '3D hologram'), 'box', True),
             ('chat', tr('Obrolan', 'Chat'), 'message-circle', True),
             ('modules', tr('Modul', 'Modules'), 'layout-grid', True),
             ('history', tr('Riwayat', 'History'), 'clock-3', True),
@@ -152,6 +160,7 @@ class DesktopWorkspace:
         session_text.addWidget(self.status)
         session.addLayout(session_text, 1)
         side.addWidget(session_card)
+        self.sidebar = sidebar
         root.addWidget(sidebar)
 
         frame = QFrame()
@@ -170,12 +179,34 @@ class DesktopWorkspace:
         from ui.desktop_welcome import WelcomePage
         self.history = HistoryPage(self.window)
         self.memory = MemoryPage(self.window)
-        self.security = SecurityPage(self.shell, self.window, lambda: self.navigate('memory'))
+        self.security = SecurityPage(self.shell, self.window)
         self.routines = RoutinesPage(self.window)
         self.tools = ToolsPage(self._tool_draft, self.open_chat)
         self.settings = SettingsPage(self.shell)
         self.welcome = WelcomePage(self.shell, lambda: self.navigate('dashboard'))
-        self.pages = {'dashboard': self._dashboard(), 'modules': self.modules,
+        from ui.widget_home import build as build_widget_home
+        self.beranda = build_widget_home(self)
+        from ui.widget_focus import FocusPage
+        self.fokus = FocusPage(self)
+        from ui.widget_prefs_page import PrefsPage
+        self.atur = PrefsPage(self)
+        from ui.desktop_briefing import BriefingPage
+        self.briefing = BriefingPage(self.shell, self.window)
+        from ui.desktop_devices import DevicesPage
+        self.perangkat = DevicesPage(self.shell, self.window)
+        from ui.desktop_control import ControlPage
+        self.kendali = ControlPage(self.shell, self.window)
+        from ui.desktop_dictation import DictationPage
+        self.dikte = DictationPage(self.shell, self.window)
+        from ui.desktop_gesture import GesturePage
+        self.gestur = GesturePage(self.shell, self.window)
+        from ui.desktop_hologram import HologramPage
+        self.hologram = HologramPage(self.shell, self.window)
+        self.pages = {'dashboard': self._dashboard(), 'beranda': self.beranda,
+                      'fokus': self.fokus, 'atur': self.atur, 'briefing': self.briefing,
+                      'perangkat': self.perangkat, 'kendali': self.kendali,
+                      'dikte': self.dikte, 'gestur': self.gestur,
+                      'hologram': self.hologram, 'modules': self.modules,
                       'history': self.history, 'memory': self.memory, 'security': self.security,
                       'routines': self.routines, 'tools': self.tools, 'settings': self.settings, 'welcome': self.welcome}
         # R11: each page assembles its own three-band frame (fixed head, scrolling
@@ -272,10 +303,34 @@ class DesktopWorkspace:
             text = tr('Status sesi tidak diketahui', 'Session status unknown')
         self.status.setText(text)
 
+    def _apply_chrome(self, page):
+        """Mode fokus is the artboard's clean screen: the sidebar steps aside."""
+        self.sidebar.setVisible(page != 'fokus')
+
+    def apply_widget_command(self, action):
+        """A parsed widget command, delivered on the Qt thread.
+
+        The command bar's parser calls this through `ui.qt_thread`, so a
+        command typed anywhere takes the workspace to the mode fokus page and
+        hands the action to it. A hidden workspace is shown, not ignored.
+        """
+        if not self.window.isVisible():
+            self.show()
+        if self.current_page() != 'fokus':
+            self.navigate('fokus')
+        if action[0] != 'open_focus':
+            self.fokus.apply_command(action)
+
     def _update_metrics(self, cpu, ram):
         self.cpu.set_value(cpu)
         self.ram.set_value(ram)
         self.modules.update_values(cpu, ram)
+        beranda = getattr(self, 'beranda', None)
+        if beranda is not None and hasattr(beranda, 'update_metrics'):
+            beranda.update_metrics(cpu, ram)
+        kendali = getattr(self, 'kendali', None)
+        if kendali is not None and hasattr(kendali, 'update_metrics'):
+            kendali.update_metrics(cpu, ram)
 
     def current_page(self):
         return tuple(self.pages)[self.stack.currentIndex()]
@@ -294,6 +349,27 @@ class DesktopWorkspace:
         self.stack.setCurrentIndex(tuple(self.pages).index(page))
         if page in ('history', 'memory', 'security', 'routines', 'settings'):
             self.pages[page].refresh()
+        if page == 'beranda':
+            # The widget home's cards read their stores on arrival - an agenda
+            # read only at build time would still be the truth of that moment.
+            self.beranda.refresh()
+        if page == 'atur':
+            self.atur.refresh()
+        if page == 'fokus':
+            self.fokus.enter()
+        if page == 'briefing':
+            self.briefing.refresh()
+        if page == 'perangkat':
+            self.perangkat.refresh()
+        if page == 'kendali':
+            self.kendali.refresh()
+        if page == 'dikte':
+            self.dikte.refresh()
+        if page == 'gestur':
+            self.gestur.refresh()
+        if page == 'hologram':
+            self.hologram.refresh()
+        self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)
         self._update_back_button()
@@ -307,6 +383,25 @@ class DesktopWorkspace:
         self.stack.setCurrentIndex(tuple(self.pages).index(page))
         if page in ('history', 'memory', 'security', 'routines', 'settings'):
             self.pages[page].refresh()
+        if page == 'beranda':
+            self.beranda.refresh()
+        if page == 'atur':
+            self.atur.refresh()
+        if page == 'fokus':
+            self.fokus.enter()
+        if page == 'briefing':
+            self.briefing.refresh()
+        if page == 'perangkat':
+            self.perangkat.refresh()
+        if page == 'kendali':
+            self.kendali.refresh()
+        if page == 'dikte':
+            self.dikte.refresh()
+        if page == 'gestur':
+            self.gestur.refresh()
+        if page == 'hologram':
+            self.hologram.refresh()
+        self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)
         self._update_back_button()

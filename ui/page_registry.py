@@ -39,15 +39,42 @@ PAGES = (
     ("memory_one",  "ui.page.memory_one.name",  "ui.page.memory_one.title",  10, GROUP_INGAT),
     ("routines",    "ui.page.routines.name",    "ui.page.routines.title",    11, GROUP_INGAT),
     ("tools",       "ui.page.tools.name",       "ui.page.tools.title",       12, GROUP_INGAT),
-    ("security",    "ui.page.security.name",    "ui.page.security.title",    14, GROUP_ATUR),
     ("access",      "ui.page.access.name",      "ui.page.access.title",      15, GROUP_ATUR),
     ("plugins",     "ui.page.plugins.name",     "ui.page.plugins.title",    16, GROUP_ATUR),
     ("health",      "ui.page.health.name",      "ui.page.health.title",      5, GROUP_ATUR),
     ("gestures",    "ui.page.gestures.name",    "ui.page.gestures.title",    19, GROUP_KENALI),
+    ("hand",        "ui.page.hand.name",        "ui.page.hand.title",       30, GROUP_KENALI),
     ("brand",       "ui.page.brand.name",       "ui.page.brand.title",       21, GROUP_ATUR),
     ("installer",   "ui.page.installer.name",   "ui.page.installer.title",   22, GROUP_ATUR),
     ("consent",     "ui.page.consent.name",     "ui.page.consent.title",      7, GROUP_KENALI),
     ("help",        "ui.page.help.name",        "ui.page.help.title",        13, GROUP_INGAT),
+)
+
+# ── the generation-2 routes ──────────────────────────────────────────────────
+#
+# The redesigned desktop (design/redesign2/, artboards 01-12) owns pages the
+# panel does not need to copy — the omit rule and the one-reader rule both say
+# a second surface over the same store is a lie waiting to drift. A ROUTE row
+# is a more-list button that opens the desktop workspace at that page: the
+# menu follows the new design, the store is still read in exactly one place.
+#
+# (key, i18n name key, artboard number, group, desktop page key)
+#
+# The routes lead their group: the menu now follows the new design first, the
+# panel's own pages after. Hologram is NOT routed — the parser refuses the
+# name and no model backend exists, so a menu row would promise a feature the
+# build does not have. Security's route replaces the panel's board-14 page,
+# which read the same stores the desktop page reads.
+ROUTES = (
+    ("r_briefing",  "ui.page.route.briefing.name",  5,  GROUP_INGAT,  "briefing"),
+    ("r_kendali",   "ui.page.route.kendali.name",   3,  GROUP_INGAT,  "kendali"),
+    ("r_dikte",     "ui.page.route.dikte.name",     6,  GROUP_INGAT,  "dikte"),
+    ("r_perangkat", "ui.page.route.perangkat.name", 7,  GROUP_INGAT,  "perangkat"),
+    ("r_beranda",   "ui.page.route.beranda.name",   9,  GROUP_INGAT,  "beranda"),
+    ("r_fokus",     "ui.page.route.fokus.name",     10, GROUP_INGAT,  "fokus"),
+    ("r_gestur",    "ui.page.route.gestur.name",    1,  GROUP_KENALI, "gestur"),
+    ("r_atur",      "ui.page.route.atur.name",      11, GROUP_ATUR,   "atur"),
+    ("r_security",  "ui.page.route.security.name",  4,  GROUP_ATUR,   "security"),
 )
 
 PAGE_KEYS = tuple(row[0] for row in PAGES)
@@ -55,6 +82,20 @@ PAGE_BOARD = {row[0]: row[3] for row in PAGES}
 PAGE_LABEL = {row[0]: row[1] for row in PAGES}
 PAGE_TITLE = {row[0]: row[2] for row in PAGES}
 PAGE_GROUP = {row[0]: row[4] for row in PAGES}
+
+ROUTE_TARGET = {row[0]: row[4] for row in ROUTES}
+ROUTE_LABEL = {row[0]: row[1] for row in ROUTES}
+ROUTE_BOARD = {row[0]: row[2] for row in ROUTES}
+
+
+def is_route(key: str) -> bool:
+    """Whether `key` is a route row (opens the desktop), not a panel page."""
+    return key in ROUTE_TARGET
+
+
+def route_target(key: str) -> str:
+    """The desktop page a route row opens."""
+    return ROUTE_TARGET.get(key, "")
 
 # The groups, in the order the more page shows them. Each is a key into the
 # i18n catalogue `ui.page.group.<key>`; the pages under a group are NOT listed
@@ -68,8 +109,16 @@ GROUPS = (
 
 
 def group_pages(group: str) -> list[str]:
-    """The page keys in one group, in registry order."""
-    return [row[0] for row in PAGES if row[4] == group]
+    """One group's more-list keys, routes first, in registry order.
+
+    The routes lead their group — the menu follows the new design first — and
+    the panel's own pages follow. This is the ONE merged view: pages and
+    routes can never drift apart between groups because both come from their
+    own single list.
+    """
+    routes = [row[0] for row in ROUTES if row[3] == group]
+    pages = [row[0] for row in PAGES if row[4] == group]
+    return routes + pages
 
 
 def grouped_pages() -> list[tuple[str, list[str]]]:
@@ -143,4 +192,6 @@ class PanelNavigationMixin:
 __all__ = ["ALL_PAGES", "CORE_PAGES", "GROUPS", "PAGES", "PAGE_BOARD",
            "PAGE_GROUP", "PAGE_KEYS", "PAGE_LABEL", "PAGE_TITLE",
            "GROUP_INGAT", "GROUP_KENALI", "GROUP_ATUR",
-           "board_page", "group_pages", "grouped_pages"]
+           "ROUTES", "ROUTE_BOARD", "ROUTE_LABEL", "ROUTE_TARGET",
+           "board_page", "group_pages", "grouped_pages", "is_route",
+           "route_target"]

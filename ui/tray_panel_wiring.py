@@ -473,7 +473,7 @@ def actions_for(shell: "AmbientShell") -> dict:
     handler — a missing key is a control that does nothing, and the panel
     reports it, but the report is not a substitute for the wiring existing.
     """
-    from ui import pages_actions, plugin_panel
+    from ui import pages_actions, pages_hand_actions, plugin_panel
     from core import undo as undo_core
 
     return {
@@ -491,6 +491,9 @@ def actions_for(shell: "AmbientShell") -> dict:
         "command": lambda text: send_command(shell, text),
         # ── the board pages (ui/pages_actions.py) ────────────────────────
         "open_workspace": lambda: pages_actions.open_workspace(shell),
+        # The more-list's route rows: open the DESKTOP at a generation-2
+        # page (the route's target is registry data, not a hard-coded page).
+        "open_gen2": lambda page: pages_actions.open_gen2(shell, page),
         "memory_forget": lambda: pages_actions.memory_forget(shell),
         "memory_add": lambda: pages_actions.memory_add(shell),
         "memory_clear": lambda: pages_actions.memory_clear(shell),
@@ -515,10 +518,8 @@ def actions_for(shell: "AmbientShell") -> dict:
         "contrast_set": lambda level: pages_actions.contrast_set(shell, level),
         "motion_toggle": lambda: pages_actions.motion_toggle(shell),
         "gesture_rebind": lambda i: pages_actions.gesture_rebind(shell, i),
+        "hand_cycle": lambda key, arg=None: pages_hand_actions.run(shell, key, arg),
         "install_mode": lambda index: pages_actions.install_mode(shell, index),
-        "voice_auth_toggle": lambda on: pages_actions.voice_auth_toggle(shell, on),
-        "voice_auth_enroll": lambda: pages_actions.voice_auth_enroll(shell),
-        "voice_auth_delete": lambda: pages_actions.voice_auth_delete(shell),
         "form_fill_apply": lambda: pages_actions.form_fill_apply(shell),
         "health_diagnostics": lambda: pages_actions.health_diagnostics(shell),
         # Board 16's unavailable phone controls refuse direct calls as well.
@@ -527,9 +528,6 @@ def actions_for(shell: "AmbientShell") -> dict:
         "phone_unpair": lambda: pages_actions.phone_unpair(shell),
         # Board 22's installer: build a reviewed dependency plan and run it.
         "installer_run": lambda: pages_actions.installer_run(shell),
-        # Board 14's OS-control switch: a gated toggle plus the physical confirm.
-        "os_control_toggle": lambda: pages_actions.os_control_toggle(shell),
-        "os_control_confirm": lambda: pages_actions.os_control_confirm(shell),
     }
 
 

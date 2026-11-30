@@ -25,7 +25,7 @@ def _builders() -> tuple:
     at module scope from a module `tray_panel` imports at ITS module scope would
     make `import ui.tray_panel` need Qt, and the headless tests import it.
     """
-    from ui import pages_access, pages_admin, pages_memory, pages_more, pages_people
+    from ui import pages_access, pages_admin, pages_hand, pages_memory, pages_more, pages_people
 
     return (
         ("more", pages_more.build_more),
@@ -33,11 +33,11 @@ def _builders() -> tuple:
         ("memory_one", pages_memory.build_memory_one),
         ("routines", pages_people.build_routines),
         ("tools", pages_people.build_tools),
-        ("security", pages_admin.build_security),
         ("access", pages_access.build_access),
         ("plugins", pages_admin.build_plugins),
         ("health", pages_admin.build_health),
         ("gestures", pages_people.build_gestures),
+        ("hand", pages_hand.build_hand),
         ("brand", pages_admin.build_brand),
         ("installer", pages_admin.build_installer),
         ("consent", pages_people.build_consent),
@@ -49,9 +49,9 @@ def page_keys() -> tuple:
     """Every page this module can build, without importing Qt."""
     # "more" FIRST, because it is the list that reaches the others: a page
     # whose only route in is the list cannot be the last thing built.
-    return ("more", "memory", "memory_one", "routines", "tools", "security",
-            "access", "plugins", "health", "gestures", "brand", "installer",
-            "consent", "help")
+    return ("more", "memory", "memory_one", "routines", "tools",
+            "access", "plugins", "health", "gestures", "hand", "brand",
+            "installer", "consent", "help")
 
 
 PANEL_W, PANEL_H = 460, 660

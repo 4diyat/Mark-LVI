@@ -149,7 +149,7 @@ def test_the_package_has_exactly_the_mockup_modules():
         "desktop_voice_card.py",
         "pages_build.py", "pages_paint.py", "pages_memory.py",
         "pages_memory_actions.py", "pages_people.py", "pages_admin.py",
-        "pages_more.py", "pages_actions.py",
+        "pages_more.py", "pages_actions.py", "pages_hand_actions.py",
         # NOT A MOCKUP MODULE — a table that outgrew its page. Board 16 draws
         # fifteen plugin names a person reads; the mapping from module id to
         # catalogue key is fifteen lines of lookup, and putting it in
@@ -184,10 +184,6 @@ def test_the_package_has_exactly_the_mockup_modules():
         # when that file crossed the ceiling. It holds the painting arithmetic
         # the admin pages share; it is not page logic.
         "pages_paint_util.py",
-        # Board 14's painter, split out of `pages_paint` at the ceiling for the
-        # same reason: the artboard's AKTIVITAS GERBANG rows read the audit log
-        # the execution gate writes, and that painter is the only one that does.
-        "pages_security.py",
         # The plugin permission gate: the artboard's small dark sheet (risk
         # pill, one card per permission, Batal/Aktifkan) that replaced the
         # QMessageBox when the redesign reached the plugins page.
@@ -214,6 +210,52 @@ def test_the_package_has_exactly_the_mockup_modules():
         # The ask bar, extracted from main_surface so the surface stays under
         # its ceiling; the SAME bar serves both modes of the dual-mode design.
         "ask_bar.py",
+        # Generation-2, board 30: the hand-status page and its painter module
+        # (pages_paint sits exactly at its ceiling; tray_paint resolves there
+        # as the sanctioned second home), the state/fade logic the overlay's
+        # painter consumes, and the first gen-2 token module.
+        "hand_display.py",
+        "pages_hand.py",
+        "pages_hand_paint.py",
+        "style2.py",
+        # Generation-2, board 09: the Beranda Widget dashboard. widget_data is
+        # the page's one reader of truth (pure, importable without Qt, and it
+        # names the OMITTED widgets); widget_home builds the three-column
+        # page from those readers and the gen-2 tokens.
+        "widget_data.py",
+        "widget_home.py",
+        # Generation-2, boards 10 & 11: the focus screen and its editor.
+        # widget_command is the keyword parser (pure), widget_prefs the
+        # preset/switch/autohide truth (pure), widget_focus the clean-screen
+        # page, widget_prefs_page the editor with the real drag-out.
+        "widget_command.py",
+        "widget_prefs.py",
+        "widget_focus.py",
+        "widget_prefs_page.py",
+        # Generation-2, board 04: the Verifikasi & Izin page. security_data is
+        # the page's pure reader (voice gate, the gate's real session policy,
+        # the audit log); desktop_security is the re-skinned artboard-04 page.
+        "security_data.py",
+        # Generation-2, boards 05 & 07: the morning brief and the connected
+        # devices. Both read the stores through `widget_data`'s readers —
+        # today's routines and the dashboard server's pairing truth — so no
+        # page grows a second reader for a store one already owns.
+        "desktop_briefing.py",
+        "desktop_devices.py",
+        # Generation-2, boards 03 & 06: the control centre and the dictation
+        # pad. The centre re-renders `diagnostics_sample`'s rings and filters
+        # the ONE memory load the panel shares; the pad is a conversation_state
+        # surface receiving the session's real STT and the qt_thread audio
+        # level — no new readers, no duplicated controls.
+        "desktop_control.py",
+        "desktop_dictation.py",
+        # Generation-2, boards 01 & 08: the voice-and-gesture stage and the
+        # hologram page. The stage paints the overlay's OWN landmarks under
+        # the same display rules and boards 21's legend; the hologram page is
+        # the honest frame around a clean stage — the parser's real refusal,
+        # no invented cube.
+        "desktop_gesture.py",
+        "desktop_hologram.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

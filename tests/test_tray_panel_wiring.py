@@ -296,6 +296,7 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
             # below; this set is what proves the panel's buttons have somewhere
             # to land at all.
                 "memory_forget", "memory_add", "memory_clear", "open_workspace",
+                "open_gen2",
                 "routine_create", "routine_toggle", "routine_delete",
                 "tools_copy",
                 "tools_clear", "tools_safe", "tools_layout", "plugin_toggle", "plugins_list", "plugins_reload", "consent",
@@ -306,9 +307,6 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                 # Board 15's gesture rebind: the "ubah" cell walks the action
                 # cycle for one gesture, through the gesture_binding adapter.
                 "gesture_rebind",
-                # Board 14's voice-verification gate: a switch, a register
-                # and a delete, each landing on the session, not a store.
-                "voice_auth_toggle", "voice_auth_enroll", "voice_auth_delete",
                 # Board 15's contrast level: a two-slot segmented control
                 # that swaps the panel to the high-contrast palette.
                 "contrast_set",
@@ -322,8 +320,8 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                 "phone_make_code", "phone_pair", "phone_unpair",
                 # Board 22's installer: build a reviewed dependency plan and run it.
                 "installer_run",
-                # Board 14's OS-control switch: a gated toggle plus the physical confirm.
-                "os_control_toggle", "os_control_confirm"}
+                # Board 30's hand-display cycles: one dispatch, three buttons.
+                "hand_cycle"}
 
         panel = TrayPanel(actions)
         assert panel.open() is True
@@ -352,6 +350,9 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                            "sec_os_toggle", "sec_os_confirm",
                            # board 15's contrast slots, by their prefix
                            "ac_contrast",
+                           # board 30's hand-display: one dispatch carrying
+                           # the selected id; the fade row keeps its button
+                           "hd_style", "hd_sens", "hd_fade_btn",
                            # board 11's routine controls, by prefix
                            "rt_toggle", "rt_delete", "rt_builder_create", "rt_prev", "rt_next",
                            # board 16's phone pairing controls, by prefix

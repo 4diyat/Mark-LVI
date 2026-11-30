@@ -121,6 +121,28 @@ def test_the_two_locales_are_not_the_same_file():
         # and are the reason the tolerance below is 2 and not 0.
         "ui.page.plugins.row",      # "{version} · {trust}" — see above
         "ui.page.plugins.row.version_only",   # "{version}" — one substitution, no words
+        # Board 09's agenda heading. "Agenda" is a standard Indonesian word
+        # (KBBI) spelled exactly like the English one — the card title is the
+        # same word both locales show.
+        "ui.beranda.agenda.title",
+        # Board 05's agenda-row time. The substitution IS the text: a row's
+        # "08.00" is a clock face, not a sentence, so both locales render the
+        # bare "{when}".
+        "ui.briefing.at",
+        # Board 03's gauge caption. "CPU" is an acronym no locale translates.
+        "ui.kendali.diag.cpu",
+        # Board 08's parser sample. The parser matches Indonesian keywords in
+        # every locale, so the sentence fed to it is the same string twice.
+        "ui.hologram.command.sample",
+        # Board 01's measured-rate token. "{fps} fps" — the unit has no
+        # Indonesian spelling; the number is the substitution.
+        "ui.gestur.pill.fps",
+        # Boards 10 & 11's widget names. "Briefing" is an Indonesian loanword
+        # (KBBI); "Email" and "Hologram" are loanwords the same way — the dock
+        # chip and the refusal name the widget identically in both locales.
+        "ui.fokus.names.briefing",
+        "ui.fokus.omitted.email",
+        "ui.fokus.omitted.hologram",
         # Board 15's second language slot. `b15()` draws "English" — the word
         # Indonesian uses for the language, and the same word English uses. The
         # sibling slot is NOT identical: id says "Indonesia", en says
@@ -158,12 +180,6 @@ def test_the_two_locales_are_not_the_same_file():
         # Identical on purpose, not a locale copied from English.
         "ui.page.health.provider", "ui.page.health.speaker", "ui.page.health.diagnostics",
         "ui.panel.history.transcript_role_assistant",
-        # Board 14's gate-activity fallback: the label is ONLY a substitution —
-        # the outcome word the audit log itself wrote ("done", "failed"), in
-        # the gate's own vocabulary. There is nothing in the template to
-        # translate; the substituted word is deliberately not translated
-        # because it names a value the log stores verbatim.
-        "ui.page.security.gate.other",
         # Board 16's permission chips. "Audio" is a standard Indonesian
         # loanword (KBBI), the same word both locales show on the chip.
         "ui.page.plugins.chip.audio",

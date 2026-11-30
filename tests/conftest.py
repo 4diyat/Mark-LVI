@@ -31,6 +31,7 @@ QT_FREE_UI_TESTS = frozenset({
     "test_launch_options.py",
     "test_deeplink.py",
     "test_autostart.py",
+    "test_widget_home.py",
 })
 
 

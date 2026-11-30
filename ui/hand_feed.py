@@ -175,7 +175,19 @@ def poll_hand(shell: "AmbientShell", controller):
         hands = controller.sample() if available and not overlay.gestures_paused else ()
         first = hands[0] if hands else None
         read_points = getattr(controller, 'landmarks', None)
-        overlay._gesture_points = read_points() if first is not None and callable(read_points) else ()
+        if first is not None and callable(read_points):
+            overlay._gesture_points = read_points()
+        elif available and not overlay.gestures_paused:
+            # THE FADE (generation-2): a hand that merely left the frame keeps
+            # its last skeleton while the painter decays it across the saved
+            # window; once the alpha reaches zero the frozen points are dropped
+            # here. A pause or a camera loss is handled by the branch below —
+            # those cut now, they do not fade.
+            from ui.hand_display import hand_alpha
+            if hand_alpha(overlay) <= 0.0:
+                overlay._gesture_points = ()
+        else:
+            overlay._gesture_points = ()
         overlay.set_hand(tuple(first[:3]) if first is not None else None)
         return first
     except Exception as exc:                        # noqa: BLE001
@@ -303,6 +315,16 @@ class HandFeed:
 
     def _pump_bridge(self, sample=None) -> None:
         """Hand one sample to the policy and let it decide. Never raises."""
+        # The live triple the tray page's three cards read: the pump is where
+        # every sample already crosses, so it is where the truth is published.
+        try:
+            from ui import hand_display
+            pinch = bool(sample[2]) if sample and len(sample) > 2 else False
+            hand_display.publish(tracking=self._started, hand=sample is not None,
+                                 pinch=pinch)
+        except Exception as exc:                    # noqa: BLE001
+            _note(self._shell, f"hand state not published — "
+                               f"{type(exc).__name__}: {exc}")
         try:
             # A loss, pause or camera error must release any held button.
             intent = self._bridge.pump(sample, gesture_context(self._shell))
@@ -330,6 +352,12 @@ class HandFeed:
         except Exception as exc:                    # noqa: BLE001
             _note(self._shell, f"could not let go of the mouse — "
                                f"{type(exc).__name__}: {exc}")
+        # The page's cards follow the camera, not the bridge: tracking off.
+        try:
+            from ui import hand_display
+            hand_display.publish(tracking=False, hand=False, pinch=False)
+        except Exception as exc:                    # noqa: BLE001
+            print(f'[JARVIS] hand state not cleared — {type(exc).__name__}: {exc}')
         controller = self._controller
         if controller is None or not self._started:
             return

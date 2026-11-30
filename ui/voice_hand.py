@@ -141,3 +141,41 @@ def pose_of(hand: Hand) -> str:
 
 __all__ = ["CAMERA", "Hand", "REFERENCE", "hand_from_sample", "hand_point",
            "pose_of", "tile_rect"]
+
+# ── the overlay's data setters, delegated here for the line ceiling ─────────
+# The overlay keeps the METHODS (callers and tests say overlay.set_*); the
+# bodies live with the rest of the hand-tile state. Each is a cheap assignment
+# plus the repaint, and each never raises: the audio thread and the model both
+# call them.
+
+def transcript(overlay, text) -> None:
+    overlay._transcript = str(text or "")
+    overlay._refresh()
+
+
+def answer(overlay, text) -> None:
+    overlay._answer = str(text or "")
+    overlay._refresh()
+
+
+def camera_available(overlay, available) -> None:
+    overlay._camera_available = bool(available)
+    overlay._refresh()
+
+
+def audio_level(overlay, level) -> None:
+    from ui.voice_mode_button import audio_level as clamp
+    from ui.voice_orb import audio
+    audio(overlay, clamp(level))
+    overlay._refresh()
+
+
+def pause(overlay, paused) -> None:
+    """Ctrl+Alt+G's hand half: pausing cuts the hand now — no fade, because a
+    paused tracker must not show a decaying hand pretending to be live."""
+    overlay._gestures_paused = bool(paused)
+    if overlay._gestures_paused:
+        overlay._has_hand = False
+        overlay._hand = Hand()
+        overlay._hand_lost_at = None
+    overlay._refresh()

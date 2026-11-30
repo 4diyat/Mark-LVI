@@ -13,13 +13,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ui.shell import AmbientShell
 
-
 def _say(shell: "AmbientShell", text: str) -> None:
     """One line to the user, through the ONE path the shell already has."""
     from ui.lifecycle import note
 
     note(shell, text)
-
 
 def _refresh(shell) -> None:
     """Repaint the panel if it is attached, or do nothing if it is not."""
@@ -27,17 +25,27 @@ def _refresh(shell) -> None:
     if panel is not None:
         panel.refresh()
 
-
 def _t(key: str, **fields) -> str:
     """`core.i18n.label` with a fallback, so a missing catalogue key still."""
     from ui.tray_panel_model import _t as _i18n_t
 
     return _i18n_t(key, **fields)
 
-
 def open_workspace(shell: "AmbientShell") -> bool:
     from ui.design_workspace import open_workspace as open_desktop
     return open_desktop(shell)
+
+def open_gen2(shell: "AmbientShell", page: str) -> bool:
+    """The tray's route rows: open the DESKTOP at a generation-2 page.
+
+    The more-list's route rows must not hard-code 'memory' (the old
+    open_workspace) — the route's target page is data from the registry, so
+    the menu and the desktop navigation can never disagree about where a row
+    leads. False when the shell has no desktop to open.
+    """
+    from ui.desktop_navigation import open_desktop
+
+    return open_desktop(shell, page)
 
 
 def memory_forget(shell: "AmbientShell") -> bool:
@@ -55,9 +63,7 @@ def memory_forget(shell: "AmbientShell") -> bool:
         panel.set_page("memory")
     return ok
 
-
 from ui.pages_memory_actions import memory_add, memory_clear  # noqa: F401  (R13 split)
-
 
 def _clipboard_set(shell, text, done, fail) -> bool:
     """Write `text` to the clipboard, reporting the result either way."""
@@ -71,7 +77,6 @@ def _clipboard_set(shell, text, done, fail) -> bool:
     _say(shell, done)
     return True
 
-
 def tools_copy(shell: "AmbientShell") -> bool:
     """Board 12's "Salin": put the clipboard text back where it came from."""
     from ui import pages_people
@@ -80,7 +85,6 @@ def tools_copy(shell: "AmbientShell") -> bool:
         _say(shell, "Clipboard tidak tersedia." if text is None else "Clipboard teks kosong.")
         return False
     return _clipboard_set(shell, text, "Disalin.", "Clipboard tidak bisa ditulis")
-
 
 def tools_layout(shell: "AmbientShell", index: int) -> bool:
     from actions.window_layout import apply, choose
@@ -100,18 +104,15 @@ def tools_layout(shell: "AmbientShell", index: int) -> bool:
     _say(shell, _t("ui.page.tools.snap_saved"))
     return decision.allowed
 
-
 def tools_clear(shell: "AmbientShell") -> bool:
     """Board 12's "Bersihkan": empty the clipboard."""
     from ui import clipboard_view
     return clipboard_view.clear_current(shell, _say, _clipboard_set)
 
-
 def tools_mark_safe(shell: "AmbientShell") -> bool:
     """Board 12's "Tandai aman" — a decision that lasts this session."""
     from ui import clipboard_view
     return clipboard_view.mark_safe(shell, _say)
-
 
 def plugin_toggle(shell: "AmbientShell", name: str, expected_on: bool,
                   permissions: tuple[str, ...]) -> bool:
@@ -145,7 +146,6 @@ def plugin_toggle(shell: "AmbientShell", name: str, expected_on: bool,
         print(f"[JARVIS] Plugin reconnect failed: {type(exc).__name__}: {exc}")
     return True
 
-
 def consent_answer(shell: "AmbientShell", allowed: bool) -> bool:
     """Board 7's Allow / Not now, recorded once."""
     from ui import pages_people
@@ -154,7 +154,6 @@ def consent_answer(shell: "AmbientShell", allowed: bool) -> bool:
     _say(shell, "Izin mikrofon tercatat." if ok and allowed
         else ("Dilewati." if ok else "Izin tidak bisa disimpan."))
     return ok
-
 
 def _onboarding_state(shell):
     """(panel, flow): the panel and its live walk, started fresh each open."""
@@ -168,7 +167,6 @@ def _onboarding_state(shell):
         panel._onboarding = flow
     return panel, flow
 
-
 def _finish_onboarding(shell, flow, message: str) -> None:
     """Store the flow on the panel, say it, and repaint."""
     panel = getattr(shell, "_panel", None)
@@ -177,7 +175,6 @@ def _finish_onboarding(shell, flow, message: str) -> None:
     panel._onboarding = flow
     panel.refresh()
     _say(shell, message)
-
 
 def onboard_next(shell: "AmbientShell") -> bool:
     """Board 7: advance the onboarding ladder to the next step."""
@@ -232,7 +229,6 @@ def onboard_next(shell: "AmbientShell") -> bool:
         return ok
     return False
 
-
 def _enter_desktop_after_onboarding(shell: "AmbientShell") -> None:
     """R4: the summary's last act is entering the desktop, not closing the panel.
 
@@ -246,7 +242,6 @@ def _enter_desktop_after_onboarding(shell: "AmbientShell") -> None:
             _say(shell, _t("ui.page.consent.desktop_unavailable"))
     except Exception:                            # noqa: BLE001
         _say(shell, _t("ui.page.consent.desktop_unavailable"))
-
 
 def onboard_back(shell: "AmbientShell") -> bool:
     """Board 7: back one step — or, on the FIRST step, skip it (the artboard's
@@ -269,7 +264,6 @@ def onboard_back(shell: "AmbientShell") -> bool:
     _finish_onboarding(shell, new_flow, "")
     return True
 
-
 def onboard_toggle(shell: "AmbientShell") -> bool:
     """Board 7: the presence-mode selector on the presence step."""
     from core.onboarding import PRESENCE
@@ -288,7 +282,6 @@ def onboard_toggle(shell: "AmbientShell") -> bool:
         return True
     return False
 
-
 def language_set(shell: "AmbientShell", code: str) -> bool:
     """Board 15's language segment. Returns whether the switch took."""
     from ui import pages_admin
@@ -298,12 +291,10 @@ def language_set(shell: "AmbientShell", code: str) -> bool:
     _say(shell, f"Bahasa: {active}." if ok else f"Bahasa {code!r} tidak tersedia.")
     return ok
 
-
 def text_scale_set(shell: "AmbientShell", scale: float) -> bool:
     """The stored preference is not yet applied by the panel renderer."""
     _say(shell, _t("ui.page.access.size.unavailable"))
     return False
-
 
 def contrast_set(shell: "AmbientShell", level: str) -> bool:
     """Board 15's contrast level. High contrast is a modifier on the palette."""
@@ -332,12 +323,10 @@ def contrast_set(shell: "AmbientShell", level: str) -> bool:
     _say(shell, "Kontras tinggi aktif." if high else "Kontras standar.")
     return ok
 
-
 def motion_toggle(shell: "AmbientShell") -> bool:
     """No orb animation reads the persisted preference yet."""
     _say(shell, _t("ui.page.access.motion.unavailable"))
     return False
-
 
 def gesture_rebind(shell: "AmbientShell", index: int) -> bool:
     """Board 22's "Ganti aksi": walk the action cycle for one gesture.
@@ -358,31 +347,6 @@ def gesture_rebind(shell: "AmbientShell", index: int) -> bool:
     if ok and panel is not None and callable(getattr(panel, "refresh", None)):
         panel.refresh()          # the chip now says what the store says
     return ok
-
-
-def _voice_auth_call(shell, method: str, *args, fail: str = "Verifikasi suara gagal") -> bool:
-    """One voice-auth handler: reach the session, report every failure path."""
-    handler = getattr(shell, method, None)
-    if not callable(handler):  # the session, not the store, owns the voiceprint
-        _say(shell, "Verifikasi suara belum tersedia: sesi belum berjalan.")
-        return False
-    try:
-        _say(shell, handler(*args))
-        return True
-    except Exception as e:                      # noqa: BLE001
-        _say(shell, f"{fail} — {type(e).__name__}: {e}")
-        return False
-
-
-def voice_auth_toggle(shell: "AmbientShell", enabled: bool) -> bool:
-    """Board 14's voice-verification switch. Reaches the session, not a store."""
-    return _voice_auth_call(shell, "on_voice_auth_toggle", bool(enabled))
-
-
-def voice_auth_enroll(shell: "AmbientShell") -> bool:
-    """Board 14's register-voice button: start collecting samples."""
-    return _voice_auth_call(shell, "on_voice_auth_enroll")
-
 
 def routine_create(shell: "AmbientShell") -> bool:
     """Save a routine from the builder's ONE phrase line.
@@ -441,7 +405,6 @@ def routine_create(shell: "AmbientShell") -> bool:
     report("ui.page.routines.created")
     return True
 
-
 def routine_toggle(shell: "AmbientShell", routine_id: str, enabled: bool) -> bool:
     """Change the routine identified by the painted row, not a moving index."""
     from memory.routine_store import default_store
@@ -460,7 +423,6 @@ def routine_toggle(shell: "AmbientShell", routine_id: str, enabled: bool) -> boo
         else _t("ui.page.routines.toggled"))
     return True
 
-
 def routine_delete(shell: "AmbientShell", routine_id: str) -> bool:
     """Delete only the identity shown in the row at the time it was painted."""
     from memory.routine_store import default_store
@@ -478,13 +440,6 @@ def routine_delete(shell: "AmbientShell", routine_id: str) -> bool:
     _say(shell, _t("ui.page.routines.deleted"))
     return True
 
-
-def voice_auth_delete(shell: "AmbientShell") -> bool:
-    """Board 14's delete-voiceprint button (confirm-gated by the page)."""
-    return _voice_auth_call(shell, "on_voice_auth_delete",
-                            fail="Voiceprint gagal dihapus")
-
-
 def install_mode(shell: "AmbientShell", index: int) -> bool:
     """Board 22's mode choice, through `presence_mode` like every other switch."""
     from ui import pages_admin
@@ -496,12 +451,10 @@ def install_mode(shell: "AmbientShell", index: int) -> bool:
         return False
     return bool(set_presence(shell, mode))
 
-
 def form_fill_apply(shell: "AmbientShell") -> bool:
     """The panel has no reviewed, same-page form filling integration."""
     _say(shell, _t("ui.page.help.form_unavailable"))
     return False
-
 
 def health_diagnostics(shell: "AmbientShell") -> bool:
     """Run the diagnostic tool and state the result on the Health page (R18).
@@ -520,24 +473,19 @@ def health_diagnostics(shell: "AmbientShell") -> bool:
     _say(shell, result)
     return True
 
-
 def _phone_unavailable(shell) -> bool:
     # A local policy object is not a network pairing or a connected device.
     _say(shell, _t("ui.page.plugins.phone_panel_unavailable"))
     return False
 
-
 def phone_make_code(shell: "AmbientShell") -> bool:
     return _phone_unavailable(shell)
-
 
 def phone_pair(shell: "AmbientShell") -> bool:
     return _phone_unavailable(shell)
 
-
 def phone_unpair(shell: "AmbientShell") -> bool:
     return _phone_unavailable(shell)
-
 
 def installer_run(shell: "AmbientShell") -> bool:
     """Board 22: build, review, and run the dependency install plan."""
@@ -573,28 +521,3 @@ def installer_run(shell: "AmbientShell") -> bool:
     _say(shell, _t("ui.page.installer.installed"))
     return True
 
-
-def _os_control_apply(shell, decision) -> bool:
-    """Store a switch decision on the panel and report it; False if unwired."""
-    panel = getattr(shell, "_panel", None)
-    if panel is None:
-        return False
-    panel._os_control = {"enabled": decision.desired if decision.allowed
-                         else decision.current, "reason": decision.reason}
-    panel.refresh()
-    _say(shell, decision.reason)
-    return decision.allowed
-
-
-def os_control_toggle(shell: "AmbientShell") -> bool:
-    """Board 14's OS-control switch: request a change, gated by policy."""
-    from actions.os_control import read_state, toggle
-
-    return _os_control_apply(shell, toggle(not read_state(), confirmed=False))
-
-
-def os_control_confirm(shell: "AmbientShell") -> bool:
-    """Board 14's physical confirmation: the keystroke that arms OS control."""
-    from actions.os_control import enable
-
-    return _os_control_apply(shell, enable(confirmed=True))

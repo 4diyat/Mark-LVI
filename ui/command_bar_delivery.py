@@ -52,6 +52,12 @@ def send(bar, raw):
         bar.set_hint(tr('Sesi belum siap; draf disimpan.', 'Session not ready; draft retained.'))
         bar.set_retry(line)
         return False
+    # The widget parser runs here, on the GUI thread, BEFORE the delivery
+    # thread exists: a claimed line closes the bar and the workspace answers
+    # on its own page — the session never sees it, no 'sent' hint is owed.
+    from ui import widget_command
+    if widget_command.take(getattr(bar, '_shell', None), bar, line):
+        return True
     marker = object()
     bar._send_marker = marker
     bar.sending = True
