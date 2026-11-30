@@ -206,6 +206,14 @@ def test_the_package_has_exactly_the_mockup_modules():
         # POLICY's vocabulary and the feedback line reports the bridge's
         # real intents — not the artboard's aspirational bindings.
         "voice_gesture_board.py",
+        # The dual-mode desktop: one surface, two states. dual_mode owns the
+        # mode flag/gates/persistence; voice_session_card is voice mode's
+        # panel body (transcript tile, honest status, real controls).
+        "dual_mode.py",
+        "voice_session_card.py",
+        # The ask bar, extracted from main_surface so the surface stays under
+        # its ceiling; the SAME bar serves both modes of the dual-mode design.
+        "ask_bar.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

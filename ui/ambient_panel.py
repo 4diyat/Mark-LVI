@@ -124,6 +124,34 @@ def build(surface, parent) -> QFrame:
         surface.presence_buttons[key] = button
     lay.addWidget(surface.segment)
 
+    # ── Chat | Suara: the dual-mode switch, the redesign's own control ────
+    # Voice entry is gated on the same readiness the full-screen view uses;
+    # a refused click snaps back and says why (dual_mode.refuse_reason).
+    from ui.dual_mode import current as current_mode, set_mode as set_dual_mode
+    surface.mode_segment = QFrame()
+    surface.mode_segment.setObjectName('segmented')
+    mode_layout = QHBoxLayout(surface.mode_segment)
+    mode_layout.setContentsMargins(3, 3, 3, 3)
+    mode_layout.setSpacing(0)
+    surface.mode_buttons = {}
+    for key, text, symbol in (('chat', tr('Chat', 'Chat'), 'message-circle'),
+                              ('voice', tr('Suara', 'Voice'), 'mic')):
+        button = QPushButton(' ' + text)
+        button.setIcon(icon(symbol, '#a8d9ff', 18))
+        button.setIconSize(QSize(17, 17))
+        button.setObjectName('nav')
+        button.setCheckable(True)
+        button.setMinimumHeight(40)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setAccessibleName(tr('Mode ' + text, text + ' mode'))
+        def pick(checked=False, m=key, b=button):
+            if not set_dual_mode(surface, m):
+                b.setChecked(current_mode(surface) == m)
+        button.clicked.connect(pick)
+        mode_layout.addWidget(button, 1)
+        surface.mode_buttons[key] = button
+    lay.addWidget(surface.mode_segment)
+
     # ── five nav pills (board 01) ─────────────────────────────────────────
     from ui.desktop_navigation import open_desktop
     pills = QHBoxLayout()
@@ -148,8 +176,15 @@ def build(surface, parent) -> QFrame:
         surface.nav_buttons[key] = button
     lay.addLayout(pills)
 
-    # ── AKSI CEPAT: two cards, draft-only ─────────────────────────────────
-    lay.addWidget(heading(tr('AKSI CEPAT', 'QUICK ACTIONS'), 'eyebrow'))
+    # ── AKSI CEPAT: two cards, draft-only (chat mode's block; voice mode
+    #    swaps this whole block for the voice session card below) ──────────
+    surface.quick_heading = heading(tr('AKSI CEPAT', 'QUICK ACTIONS'), 'eyebrow')
+    lay.addWidget(surface.quick_heading)
+    surface.quick_block = QFrame()
+    surface.quick_block.setObjectName('quickBlock')
+    quick_lay = QVBoxLayout(surface.quick_block)
+    quick_lay.setContentsMargins(0, 0, 0, 0)
+    quick_lay.setSpacing(12)
     surface.cards = {
         'chat': PanelAction(tr('Ngobrol dengan JARVIS', 'Chat with JARVIS'),
                             tr('Tanya apa saja, kapan saja', 'Ask anything, anytime'),
@@ -162,7 +197,13 @@ def build(surface, parent) -> QFrame:
                                  lambda checked=False: surface.prepare('summarize')),
     }
     for card in surface.cards.values():
-        lay.addWidget(card)
+        quick_lay.addWidget(card)
+    lay.addWidget(surface.quick_block)
+
+    # ── the voice session card: voice mode's body, hidden until asked ─────
+    from ui.voice_session_card import build as build_voice_card
+    surface.voice_card = build_voice_card(surface, panel)
+    lay.addWidget(surface.voice_card)
 
     # ── IZIN: capability hints, never OS grants ───────────────────────────
     lay.addWidget(heading(tr('IZIN', 'PERMISSIONS'), 'eyebrow'))
@@ -226,6 +267,28 @@ def build(surface, parent) -> QFrame:
     command_row.addWidget(surface.panel_send)
     lay.addWidget(command)
     return panel
+
+
+def apply_mode(surface, mode: str) -> None:
+    """Swap the panel's body for the mode's own content.
+
+    Chat keeps the quick-action cards; voice swaps them for the voice session
+    card. Presence, permissions, nav pills and the command field belong to
+    BOTH modes and never move.
+    """
+    voice = mode == 'voice'
+    for key, button in getattr(surface, 'mode_buttons', {}).items():
+        button.setChecked(key == mode)
+    block = getattr(surface, 'quick_block', None)
+    if block is not None:
+        block.setVisible(not voice)
+        getattr(surface, 'quick_heading').setVisible(not voice)
+    card = getattr(surface, 'voice_card', None)
+    if card is not None:
+        card.setVisible(voice)
+        if voice:
+            from ui.voice_session_card import refresh
+            refresh(surface)
 
 
 def set_presence(surface, mode: str) -> bool:

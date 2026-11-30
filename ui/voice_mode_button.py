@@ -1,4 +1,9 @@
-"""Explicit entry to the voice presentation; does not unmute the microphone."""
+"""Explicit entry to voice mode; does not unmute the microphone.
+
+The dual-mode redesign: this button opens the INLINE voice mode (the desktop
+morph). The full-screen variant is reached from the voice session card's
+"Layar penuh" button, which goes through `voice_wiring.activate_voice_mode`.
+"""
 
 
 def audio_level(value):
@@ -21,16 +26,17 @@ def install(surface, layout):
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QPushButton
     from ui.hud_pages import tr
-    from ui.voice_wiring import activate_voice_mode
+    from ui.dual_mode import set_mode
 
     button = QPushButton(tr('Buka mode suara', 'Open voice mode'))
     button.setObjectName('secondary')
-    button.setToolTip(tr('Buka tampilan suara saat sesi dan mikrofon siap.',
-                         'Open the voice view when the session and microphone are ready.'))
+    button.setToolTip(tr('Morph desktop ke mode Suara saat sesi dan mikrofon siap.',
+                         'Morph the desktop to voice mode when the session and microphone are ready.'))
+
     def open_mode():
-        if not activate_voice_mode(surface.shell):
-            surface.show_feedback(tr('Mode suara belum siap. Periksa sesi dan mikrofon.',
-                                     'Voice mode is not ready. Check the session and microphone.'))
+        # A refusal already says why on the feedback line (session, mute, state).
+        set_mode(surface, 'voice')
+
     button.clicked.connect(open_mode)
     layout.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
     surface.voice_mode_button = button

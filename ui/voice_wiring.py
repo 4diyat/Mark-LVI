@@ -123,6 +123,7 @@ def activate_voice_mode(shell: "AmbientShell") -> bool:
         from ui.voice_orb import set_reduced_motion
         set_reduced_motion(overlay, control.isChecked())
     shell._voice_mode_active = True
+    shell._voice_fullscreen = True   # the full-screen VARIANT, not the inline morph
     sync(shell)
     return bool(overlay.active)
 
@@ -134,6 +135,16 @@ def _on_close(shell: "AmbientShell") -> None:
     visual mode must not silently disable the user's wake-word configuration.
     """
     shell._voice_mode_active = False
+    shell._voice_fullscreen = False
+    # The desktop surface follows the same flag: Esc from the full-screen view
+    # lands in Chat, exactly like its own Esc does.
+    surface = getattr(shell, '_main_surface', None)
+    if surface is not None:
+        try:
+            from ui.dual_mode import follow_shell
+            follow_shell(surface)
+        except Exception as exc:  # noqa: BLE001
+            _note(shell, f"desktop mode did not follow — {type(exc).__name__}: {exc}")
     from ui.voice_gesture_controls import close_voice
     close_voice(shell)
     try:
@@ -162,31 +173,54 @@ def sync(shell: "AmbientShell") -> None:
         # bookkeeping. The word `set_state` wrote is the one this needs.
         state = getattr(shell, "_state", "") or ""
         overlay.set_state(overlay_state(state))
-        # Voice presentation is opt-in; a background listening/speaking state
-        # must never cover the screen on its own.
+        # The full-screen window is the "Layar penuh" VARIANT of voice mode:
+        # it may cover the screen only while voice mode is active, the user
+        # asked for this variant (`_voice_fullscreen`), and the state and mute
+        # still earn it. The desktop's inline voice mode — the morph — never
+        # opens this window on its own; a background listening/speaking state
+        # must not cover the screen either way.
         mode = bool(getattr(shell, '_voice_mode_active', False))
+        fullscreen = bool(getattr(shell, '_voice_fullscreen', False))
         valid = str(state).strip().lower() in {'listening', 'speaking', 'thinking', 'processing', 'idle'}
-        if mode and valid and not getattr(shell, 'muted', False):
+        if mode and fullscreen and valid and not getattr(shell, 'muted', False):
             if not overlay.active:
                 overlay.show()
         else:
-            if mode:
-                shell._voice_mode_active = False
             if overlay.active:
                 overlay.hide()
                 from ui.voice_gesture_controls import close_voice
                 close_voice(shell)
+            if fullscreen:
+                shell._voice_fullscreen = False
+            # Only the FULL-SCREEN view is dropped by a mute or a dead state:
+            # a frame claiming to listen while muted is the lie the first
+            # rule exists for. The inline morph stays and says the truth —
+            # its headline and the voice card read "Mikrofon dibisukan".
+            if mode and fullscreen and (not valid or getattr(shell, 'muted', False)):
+                shell._voice_mode_active = False
             if mode and str(state).strip().lower() == 'idle':
                 compare = getattr(shell, 'compare_set_state', None)
                 if callable(compare):
                     compare('IDLE', 'LISTENING')
+        surface = getattr(shell, '_main_surface', None)
+        if surface is not None:
+            from ui.dual_mode import follow_shell
+            follow_shell(surface)
     except Exception as exc:                        # noqa: BLE001
         _note(shell, f"voice overlay did not follow the state — "
                      f"{type(exc).__name__}: {exc}")
 
 
 def set_transcript(shell: "AmbientShell", text: str) -> None:
-    """What the user just said. No-op without an overlay, never raises."""
+    """What the user just said. Feeds the desktop card AND the overlay —
+    the two views of voice mode must never disagree about what was heard."""
+    surface = getattr(shell, "_main_surface", None)
+    if surface is not None:
+        try:
+            from ui.voice_session_card import set_transcript as card_transcript
+            card_transcript(surface, text)
+        except Exception as exc:                    # noqa: BLE001
+            _note(shell, f"card transcript not shown — {type(exc).__name__}: {exc}")
     overlay = getattr(shell, "_voice_overlay", None)
     if overlay is None:
         return
@@ -198,6 +232,13 @@ def set_transcript(shell: "AmbientShell", text: str) -> None:
 
 def set_answer(shell: "AmbientShell", text: str) -> None:
     """What the assistant just answered. Truncated by the painter, not here."""
+    surface = getattr(shell, "_main_surface", None)
+    if surface is not None:
+        try:
+            from ui.voice_session_card import set_answer as card_answer
+            card_answer(surface, text)
+        except Exception as exc:                    # noqa: BLE001
+            _note(shell, f"card answer not shown — {type(exc).__name__}: {exc}")
     overlay = getattr(shell, "_voice_overlay", None)
     if overlay is None:
         return
@@ -251,7 +292,8 @@ def show_exchange(shell: "AmbientShell", line: str) -> None:
         which is exactly how `write_log` already decides what to notify about.
     """
     overlay = getattr(shell, "_voice_overlay", None)
-    if overlay is None or not line:
+    surface = getattr(shell, "_main_surface", None)
+    if overlay is None and surface is None or not line:
         return
     text = str(line)
     if text.startswith("You: "):

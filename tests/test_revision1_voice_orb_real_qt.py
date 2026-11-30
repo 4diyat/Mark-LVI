@@ -27,7 +27,7 @@ assert overlay.start(active=False); shell._voice_overlay = overlay
 orb = overlay._voice_orb
 assert isinstance(orb, OrbCore) and isinstance(shell._main_surface.orb, OrbCore)
 assert not orb.timer.isActive()
-shell.set_state('LISTENING'); shell._main_surface.voice_mode_button.click()
+shell.set_state('LISTENING'); assert voice_wiring.activate_voice_mode(shell)
 app.processEvents(); assert overlay.active and orb.timer.isActive()
 # Real rendered pixels change over time, even without an audio sample.
 first = orb.grab().toImage(); phase = orb.phase

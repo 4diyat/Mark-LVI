@@ -24,13 +24,12 @@ from html import escape
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer, QSize
-from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPalette
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout, QLineEdit, QMenu,
-                             QPushButton, QScrollArea, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
+from PyQt6.QtGui import QFont, QFontDatabase
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout, QPushButton, QScrollArea, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
 
 from ui.hud_icons import icon
 from ui.hud_metrics import MetricsSampler
-from ui.hud_orb import MicButton, MiniOrb, OrbCore, Waveform
+from ui.hud_orb import MiniOrb, OrbCore, Waveform
 from ui.hud_pages import ModulesPage, SystemCard, heading, tr
 from ui.hud_style import STYLE
 from ui.tray_panel_model import _t
@@ -62,6 +61,7 @@ class MainSurface:
         self.sending = False
         self._syncing_draft = False
         self.state = 'initialising'
+        self._mode = 'chat'   # dual-mode: chat and voice are states of THIS surface
         self.window = MainWindow()
         self.window.setObjectName('mainSurface')
         self.window.setWindowTitle(_t('ui.main.title'))
@@ -73,6 +73,8 @@ class MainSurface:
         if families:
             self.window.setFont(QFont(families[0], 10))
         self._build()
+        from ui.dual_mode import install as install_dual_mode
+        install_dual_mode(self)   # Ctrl+M switches mode; Esc returns to Chat
         self.sampler = MetricsSampler(self.owner, self.update_metrics)
         self.window.on_close = self.sampler.stop
         self.sampler.start()
@@ -247,66 +249,9 @@ class MainSurface:
         return panel
 
     def _build_ask_bar(self, outer):
-        """The floating ask bar: mute, the shared draft, suggestions, send."""
-        composer = QFrame()
-        self.composer = composer
-        composer.setMinimumHeight(74)
-        composer.setObjectName('askBar')
-        input_row = QHBoxLayout(composer)
-        input_row.setContentsMargins(10, 7, 7, 7)
-        input_row.setSpacing(8)
-        self.mic_button = MicButton()
-        self.mic = self.mic_button
-        self.mic.setObjectName('micSmall')
-        self.mic.setFixedSize(42, 42)
-        self.mic.clicked.connect(self.toggle_mic)
-        input_row.addWidget(self.mic)
-        divider = QFrame()
-        divider.setObjectName('micDivider')
-        divider.setFixedSize(1, 40)
-        input_row.addWidget(divider)
-        self.field = QLineEdit()
-        palette = self.field.palette()
-        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor('#a6b6ca'))
-        self.field.setPalette(palette)
-        self.field.setPlaceholderText(_t('ui.main.placeholder'))
-        self.field.setAccessibleName(_t('ui.main.placeholder'))
-        self.field.returnPressed.connect(self.submit)
-        input_row.addWidget(self.field, 1)
-        self.sparkle_button = QPushButton()
-        self.sparkle_button.setObjectName('sparkle')
-        self.sparkle_button.setIcon(icon('sparkles', '#bdcfe4', 22))
-        self.sparkle_button.setIconSize(QSize(22, 22))
-        self.sparkle_button.setFixedSize(42, 42)
-        self.sparkle_button.setAccessibleName(tr('Saran perintah', 'Prompt suggestions'))
-        self.sparkle_button.setToolTip(tr('Pilih saran untuk mengisi draf', 'Choose a suggestion for your draft'))
-        menu = QMenu(self.sparkle_button)
-        for key in ('summarize', 'meeting', 'analyze', 'command'):
-            action = menu.addAction(_t(f'ui.main.card.{key}'))
-            action.triggered.connect(lambda checked=False, k=key: self.prepare(k))
-        self.sparkle_button.setMenu(menu)
-        input_row.addWidget(self.sparkle_button)
-        self.send_button = QPushButton(_t('ui.main.send'))
-        self.send_button.setIcon(icon('send', '#ffffff', 22))
-        self.send_button.setIconSize(QSize(22, 22))
-        self.send_button.setFixedSize(58, 58)
-        self.send_button.setObjectName('send')
-        self.send_button.clicked.connect(self.submit)
-        input_row.addWidget(self.send_button)
-        self.retry_inline_panel = QFrame()
-        self.retry_inline_panel.setObjectName('retryPanel')
-        retry_row = QHBoxLayout(self.retry_inline_panel)
-        retry_row.setContentsMargins(12, 5, 8, 5)
-        self.retry_inline_text = heading('', 'emptyDescription')
-        retry_row.addWidget(self.retry_inline_text, 1)
-        self.retry_inline = QPushButton(tr('Coba lagi', 'Retry'))
-        self.retry_inline.setIcon(icon('refresh-cw', '#cbe5ff', 18))
-        self.retry_inline.setObjectName('secondary')
-        self.retry_inline.clicked.connect(self.retry_connection)
-        retry_row.addWidget(self.retry_inline)
-        self.retry_inline_panel.hide()
-        outer.addWidget(self.retry_inline_panel)
-        outer.addWidget(composer)
+        """The floating ask bar, built in ui/ask_bar.py (one mic, one field)."""
+        from ui.ask_bar import build as build_ask_bar
+        build_ask_bar(self, outer)
 
     def _wire_shared_draft(self):
         """The panel field and the ask bar are two views of ONE draft: a word
@@ -371,6 +316,26 @@ class MainSurface:
             from ui.voice_orb import set_reduced_motion
             set_reduced_motion(overlay, reduced)
 
+    def apply_mode(self, mode):
+        """The dual-mode morph: this column and the panel follow the one flag.
+
+        Chat keeps the headline + conversation + typing ask bar; voice turns
+        the headline into the live status word, points the empty state at the
+        voice session card, and swaps the panel's quick cards for that card.
+        The ask bar still sends text in voice mode — dual-mode means the
+        keyboard keeps working while the microphone is the first citizen.
+        """
+        mode = 'voice' if str(mode) == 'voice' else 'chat'
+        self._mode = mode
+        voice = mode == 'voice'
+        placeholder = (tr('Bicara atau ketik di sini…', 'Speak or type here…') if voice
+                       else _t('ui.main.placeholder'))
+        self.field.setPlaceholderText(placeholder)
+        self.field.setAccessibleName(placeholder)
+        from ui.ambient_panel import apply_mode as panel_mode
+        panel_mode(self, mode)
+        self.refresh_mic()
+
     def set_state(self, state):
         key = str(state or '').strip().lower().replace(' ', '_')
         valid = {'initialising', 'idle', 'listening', 'thinking', 'processing', 'speaking', 'sleeping', 'no_mic'}
@@ -416,7 +381,14 @@ class MainSurface:
         self.panel_send.setEnabled(connected_for_input and not self.sending)
         for card in self.cards.values():
             card.setEnabled(connected_for_input)
-        if connection is False:
+        if getattr(self, '_mode', 'chat') == 'voice':
+            # Board 20's headline IS the status here: the same honest word the
+            # toast reads, with the live dot the artboard draws.
+            self.empty_title.setText('●  ' + label)
+            self.empty_description.setText(tr(
+                'Bicara — transkrip dan jawaban tampil di kartu Sesi Suara.',
+                'Speak — the transcript and answer appear on the voice session card.'))
+        elif connection is False:
             self.empty_title.setText(tr('Sesi belum tersambung', 'Session not connected'))
             self.empty_description.setText(tr('Percakapan akan muncul setelah sesi tersambung.',
                                               'Conversation will appear once the session connects.'))
@@ -455,6 +427,9 @@ class MainSurface:
         from ui.ambient_panel import refresh_permissions, refresh_presence
         refresh_presence(self)
         refresh_permissions(self)
+        from ui.dual_mode import refresh_entry, tick
+        tick(self)            # a pending voice-mode restore applies when ready
+        refresh_entry(self)   # the Suara button states why when it is not
 
     def toggle_mic(self):
         if not self.mic_button.isEnabled():
@@ -581,6 +556,8 @@ def open_main(shell):
             shell._main_surface = surface
             from ui.conversation_state import hydrate
             hydrate(shell, surface)
+            from ui.dual_mode import restore
+            restore(surface)   # boot: the saved mode, gated on readiness
         else:
             surface.sampler.start()
         surface.show()

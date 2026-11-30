@@ -103,6 +103,7 @@ class AmbientShell:
         self._state = "INITIALISING"
         self._voice_auth_state = "off"
         self._voice_mode_active = False
+        self._voice_fullscreen = False   # the full-screen variant of voice mode
         self._pending_state: str | None = None
         self._ambient = True
         self._ready = False
