@@ -202,6 +202,10 @@ def test_the_package_has_exactly_the_mockup_modules():
         # unverified-source chip), drawn where the plugin hands it over.
         "visual_card.py",
         "hud_metrics.py", "hud_orb.py", "hud_pages.py", "hud_icons.py", "hud_style.py", "desktop_navigation.py", "desktop_style.py", "confirmation_flow.py", "command_delivery.py", "desktop_memory.py", "desktop_history.py", "desktop_security.py", "desktop_routines.py", "desktop_tools.py", "desktop_settings.py", "command_bar_delivery.py", "tray_command_delivery.py", "desktop_welcome.py", "desktop_appearance.py", "brand_art.py", "conversation_state.py", "desktop_confirm.py", "mic_guidance.py", "command_suggestions.py", "command_accessibility.py", "command_layout.py", "voice_mode_button.py", "voice_orb.py", "voice_gesture_controls.py", "voice_orb_art.py", "voice_preview.py",
+        # Board 21's gesture legend + action feedback: the legend draws the
+        # POLICY's vocabulary and the feedback line reports the bridge's
+        # real intents — not the artboard's aspirational bindings.
+        "voice_gesture_board.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

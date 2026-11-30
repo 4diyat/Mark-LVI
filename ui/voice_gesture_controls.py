@@ -33,6 +33,8 @@ def install(shell):
     overlay._gesture_buttons = (start, pause)
     overlay._gesture_feed = getattr(shell, '_hand_feed', None)
     overlay._desktop_button = desktop
+    from ui import voice_gesture_board
+    voice_gesture_board.install(shell)
     refresh(shell)
 
 

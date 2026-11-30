@@ -115,7 +115,7 @@ def _paint_camera(painter, overlay) -> None:
     painter.setPen(QColor('#67b8ff'))
     font = painter.font(); font.setPixelSize(11); painter.setFont(font)
     painter.drawText(QPointF(x + 14, y + 19), 'KONTROL GESTUR')
-    image_rect = QRectF(x + 8, y + 27, w - 16, 100)
+    image_rect = QRectF(x + 8, y + 27, w - 16, 86)
     painter.setPen(Qt.PenStyle.NoPen); painter.setBrush(QColor('#07111c'))
     painter.drawRoundedRect(image_rect, 1, 1)
     image = getattr(overlay, '_camera_preview_image', None)
@@ -124,7 +124,7 @@ def _paint_camera(painter, overlay) -> None:
     points = getattr(overlay, '_gesture_points', ())
     if (overlay._camera_available and not overlay.gestures_paused
             and getattr(overlay, '_has_hand', False) and len(points) == 21):
-        positions = [QPointF(x + 8 + px * (w - 16), y + 27 + py * 100) for px, py in points]
+        positions = [QPointF(x + 8 + px * (w - 16), y + 27 + py * 86) for px, py in points]
         cyan = QColor('#68c9ff')
         pen = QPen(cyan, 1.5); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
@@ -135,6 +135,13 @@ def _paint_camera(painter, overlay) -> None:
         painter.setBrush(cyan)
         for point in positions:
             painter.drawEllipse(point, 2.5, 2.5)
+    # Board 21's privacy chip, drawn as the tile's own sentence: the capture
+    # pipeline keeps frames in memory and drops them; nothing is written or
+    # sent, and the tile says so where the camera is.
+    from ui.voice_gesture_board import privacy_note
+    painter.setPen(QColor('#7fa2c2'))
+    font.setPixelSize(9); painter.setFont(font)
+    painter.drawText(QPointF(x + 12, y + 129), privacy_note())
     painter.setPen(QColor('#b3c9da'))
     font.setPixelSize(10); painter.setFont(font)
     message = getattr(overlay, '_gesture_message',

@@ -57,8 +57,22 @@ assert not overlay.gestures_paused and len(overlay._gesture_points) == 21
 modal = QMessageBox(overlay._window); modal.setText('test'); modal.setModal(True); modal.show(); app.processEvents()
 assert hand_feed.gesture_context(shell).modal_open
 modal.hide(); overlay._window.activateWindow(); app.processEvents(); QTest.qWait(30)
+# Board 21: the legend is the POLICY's vocabulary and the feedback card
+# reports a real intent — a pinch the policy delivered, never a target.
+from ui.voice_gesture_board import legend_pairs
+assert set(legend_pairs()) == {('Cubit', 'Klik'), ('Dua jari', 'Gulir'), ('Telapak', 'Kursor')}
+assert all(chip.text() and chip.isVisible() for chip in overlay._gesture_legend)
+from core.gesture_os import Intent
+from ui import voice_gesture_board
+voice_gesture_board.report(shell, Intent(action='click', press=True))
+app.processEvents()
+assert overlay._gesture_feedback.text() == 'Cubit → klik turun'
+voice_gesture_board.report(shell, Intent(action='pointer', x=.5, y=.5))
+app.processEvents()
+assert overlay._gesture_feedback.text() == 'Cubit → klik turun', 'pointer frames are noise'
 QTest.keyClick(overlay._window, Qt.Key.Key_Escape); app.processEvents()
 assert not overlay.active and not feed._started and feed._controller.stopped
+assert overlay._gesture_feedback.text() == '', 'a stopped tracker owns no current action'
 voice_wiring.stop_voice_overlay(shell); shell._main_surface.close()
 '''
     env = os.environ.copy()
