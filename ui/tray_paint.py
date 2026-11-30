@@ -138,7 +138,6 @@ _PAGE_PAINTERS = {
     "hand": "paint_hand",
     "consent": "paint_consent",
     "help": "paint_help",
-    "security": "paint_security",
     "access": "paint_access",
     "plugins": "paint_plugins",
     "health": "paint_health",
@@ -190,7 +189,8 @@ def _paint_more(panel) -> None:
     Only the pages of the active group are painted — the list is rebuilt by
     `select_more_group`, so the rows on screen are exactly the group's rows.
     """
-    from ui.page_registry import GROUPS, PAGE_BOARD, PAGE_LABEL, group_pages
+    from ui.page_registry import (GROUPS, PAGE_BOARD, PAGE_LABEL, ROUTE_BOARD,
+                                  ROUTE_LABEL, group_pages, is_route)
 
     pal = PALETTES[panel._theme]
     labels = panel._labels
@@ -217,18 +217,20 @@ def _paint_more(panel) -> None:
                 f"border:1px solid {pal['line']};border-radius:9px;")
 
     for key in group_pages_list:
+        label = ROUTE_LABEL[key] if is_route(key) else PAGE_LABEL[key]
+        board = ROUTE_BOARD[key] if is_route(key) else PAGE_BOARD[key]
         name = labels.get(f"more_name:{key}")
         if name is not None:
-            name.setText(_t(PAGE_LABEL[key]))
+            name.setText(_t(label))
             name.setStyleSheet(f"color:{pal['text']};")
         number = labels.get(f"more_board:{key}")
         if number is not None:
-            number.setText(f"BOARD {PAGE_BOARD[key]:02d}")
+            number.setText(f"BOARD {board:02d}")
             number.setStyleSheet(f"color:{pal['muted']};")
         button = panel._buttons.get(f"more:{key}")
         if button is not None:
             button.setText("")
-            button.setAccessibleName(_t(PAGE_LABEL[key]))
+            button.setAccessibleName(_t(label))
     panel._buttons["more_workspace"].setText(_t("ui.workspace.open"))
     panel._buttons["more_workspace"].setEnabled(
         callable(panel._actions.get("open_workspace")))

@@ -33,7 +33,6 @@ def _builders() -> tuple:
         ("memory_one", pages_memory.build_memory_one),
         ("routines", pages_people.build_routines),
         ("tools", pages_people.build_tools),
-        ("security", pages_admin.build_security),
         ("access", pages_access.build_access),
         ("plugins", pages_admin.build_plugins),
         ("health", pages_admin.build_health),
@@ -50,7 +49,7 @@ def page_keys() -> tuple:
     """Every page this module can build, without importing Qt."""
     # "more" FIRST, because it is the list that reaches the others: a page
     # whose only route in is the list cannot be the last thing built.
-    return ("more", "memory", "memory_one", "routines", "tools", "security",
+    return ("more", "memory", "memory_one", "routines", "tools",
             "access", "plugins", "health", "gestures", "hand", "brand",
             "installer", "consent", "help")
 

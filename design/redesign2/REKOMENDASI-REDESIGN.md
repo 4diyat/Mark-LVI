@@ -34,8 +34,45 @@ bertahap di PR #104, satu artboard per commit dengan fidelity terhadap JPG
     wajah), Izin akses = kebijakan gerbang nyata, Log aktivitas = audit
     log sungguhan tanpa sumber buatan; chrome gen-1 (ekspor/tamu/vision)
     dibuang dari halaman, gerbangnya tetap dijaga tes;
-  - sisanya BELUM dimulai; urutan berikut: 03 Pusat Kendali / 05 Briefing
-    / 06 Dikte / 07 Perangkat → 01 Suara+Gestur → 08 Hologram.
+  - artboard-05 (Briefing Pagi) + artboard-07 (Perangkat Terhubung) —
+    SELESAI: sapaan + hitungan agenda dari jam/rutinitas NYATA (reader
+    `today_agenda` yang sama dgn kartu Beranda — tanpa reader kedua), tombol
+    Putar mengirim perintah `bacakan ringkasan pagi` ke sesi lewat
+    `shell.on_text_command`; kartu Perangkat = hitungan sesi token server
+    dasbor + kartu amber kode pairing satu-pakai NYATA (`DashboardServer.
+    new_key()`); chips cuaca/komute, kartu Email, durasi bacaan, kartu
+    perangkat bernama & Getar = OMIT (tanpa backend — keluar dgn nama);
+  - artboard-03 (Pusat Kendali) + artboard-06 (Dikte) — SELESAI: ring
+    diagnostik = reader `diagnostics_sample` yang SAMA dgn kartu Beranda
+    (push metrik workspace; ring baterai hanya bila sensor terukur), kartu
+    Cari = ONE load memori yang dibagi dgn panel (R1), korup → "masih
+    kosong"; pad diktasi menerima transkripsi sesi lewat fan-out
+    `conversation_state` (hanya kata USER), status bar = jawaban koneksi
+    sesi + gelombang level audio nyata `qt_thread`; kartu Proaktif, Rumah
+    pintar, Jaringan, Ringkas dokumen, pil bahasa, baris perintah suara &
+    badge konfirmasi = OMIT (tanpa backend / kontrol duplikat);
+  - artboard-01 (Suara + Gestur organik) + artboard-08 (Hologram 3D) —
+    SELESAI: stage menggambar 21 landmark MILIK overlay (tabel tulang yang
+    SAMA, aturan tampilan yang sama lewat `ui.hand_display`), legend =
+    papan 21, pil "N titik sendi · Diproses lokal" diukur (fps dihitung
+    dari perubahan frame landmark, bukan klaim 60); kartu Suara = ucapan
+    terakhir fan-out percakapan, "Akurasi 98%" & baris Zoom/Pindahkan
+    OMIT; halaman Hologram = bingkai artboard dgn stage BERSIH — penolakan
+    parser sungguhan, kartu model menyatakan ketiadaan model, kartu Rumah
+    pintar/kubus/lapisan TIDAK digambar;
+  - gen-2 artboard SELESAI SEMUA (01–12).
+  - Menu tray panel terintegrasi gen-2 (SELESAI): 9 baris RUTE baru di
+    more-list — beranda(9), fokus(10), briefing(5), kendali(3), dikte(6),
+    perangkat(7) di INGAT; gestur(1) di KENALI; atur(11) + keamanan(4) di
+    ATUR; rute memimpin tiap grup, halaman panel menyusul. Hologram(8)
+    sengaja TIDAK dirutekan (parser menolak namanya — menu tak boleh
+    menjanjikan fitur yang tidak ada). Halaman panel board-14 DIHAPUS —
+    "Keamanan" kini baris rute ke halaman Verifikasi & Izin desktop
+    (desktop_security); data dibaca di SATU tempat. Bug nyata ketemu saat
+    capture: baris anak yang dibuat di bawah parent SUDAH visible tidak
+    muncul otomatis → ganti grup menggambar daftar kosong; fix `show()`
+    di `build_group_list` + tes regresi visibility. Capture:
+    snapshots/tray-more-{ingat,kenali,atur}.png.
 Generasi-1 (`design/redesign/`, artboard-*.png, §3–§4 REKOMENDASI-REDESIGN.md
 versi lama) tetap hidup di aplikasi sampai tiap permukaan di-skin ulang.
 

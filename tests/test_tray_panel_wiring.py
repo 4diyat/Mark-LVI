@@ -296,6 +296,7 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
             # below; this set is what proves the panel's buttons have somewhere
             # to land at all.
                 "memory_forget", "memory_add", "memory_clear", "open_workspace",
+                "open_gen2",
                 "routine_create", "routine_toggle", "routine_delete",
                 "tools_copy",
                 "tools_clear", "tools_safe", "tools_layout", "plugin_toggle", "plugins_list", "plugins_reload", "consent",
@@ -306,9 +307,6 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                 # Board 15's gesture rebind: the "ubah" cell walks the action
                 # cycle for one gesture, through the gesture_binding adapter.
                 "gesture_rebind",
-                # Board 14's voice-verification gate: a switch, a register
-                # and a delete, each landing on the session, not a store.
-                "voice_auth_toggle", "voice_auth_enroll", "voice_auth_delete",
                 # Board 15's contrast level: a two-slot segmented control
                 # that swaps the panel to the high-contrast palette.
                 "contrast_set",
@@ -323,9 +321,7 @@ def test_every_key_the_panel_can_press_has_a_handler(wiring):
                 # Board 22's installer: build a reviewed dependency plan and run it.
                 "installer_run",
                 # Board 30's hand-display cycles: one dispatch, three buttons.
-                "hand_cycle",
-                # Board 14's OS-control switch: a gated toggle plus the physical confirm.
-                "os_control_toggle", "os_control_confirm"}
+                "hand_cycle"}
 
         panel = TrayPanel(actions)
         assert panel.open() is True

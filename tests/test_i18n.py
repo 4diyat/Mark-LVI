@@ -180,12 +180,6 @@ def test_the_two_locales_are_not_the_same_file():
         # Identical on purpose, not a locale copied from English.
         "ui.page.health.provider", "ui.page.health.speaker", "ui.page.health.diagnostics",
         "ui.panel.history.transcript_role_assistant",
-        # Board 14's gate-activity fallback: the label is ONLY a substitution —
-        # the outcome word the audit log itself wrote ("done", "failed"), in
-        # the gate's own vocabulary. There is nothing in the template to
-        # translate; the substituted word is deliberately not translated
-        # because it names a value the log stores verbatim.
-        "ui.page.security.gate.other",
         # Board 16's permission chips. "Audio" is a standard Indonesian
         # loanword (KBBI), the same word both locales show on the chip.
         "ui.page.plugins.chip.audio",

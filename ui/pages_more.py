@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from ui.components import scroll_list
 from ui.page_kit import MARGIN, at
-from ui.page_registry import GROUPS, group_pages
+from ui.page_registry import GROUPS, group_pages, is_route, route_target
 from ui.tray_pages import GEOMETRY, _at
 
 # Three group segments across the 412 px content width: 3 * 132 + 2 * 8 = 412.
@@ -118,8 +118,15 @@ def build_group_list(panel, group: str) -> None:
         button = QPushButton("", inner)
         button.setObjectName(f"more:{key}")
         button.setGeometry(0, index * pitch, LIST_W, ROW_H)
-        button.clicked.connect(
-            lambda _checked=False, k=key: panel._call("page", k))
+        if is_route(key):
+            # A route row opens the desktop workspace at the generation-2
+            # page — the store stays read in one place, on that page.
+            button.clicked.connect(
+                lambda _checked=False, k=key: panel._call("open_gen2",
+                                                          route_target(k)))
+        else:
+            button.clicked.connect(
+                lambda _checked=False, k=key: panel._call("page", k))
         panel._buttons[f"more:{key}"] = button
         # The board's own name and artboard number ride on the row, the way the
         # flat grid carried them: the number is how a reader checks a page.
@@ -130,6 +137,13 @@ def build_group_list(panel, group: str) -> None:
         for label in (panel._labels[f"more_board:{key}"],
                       panel._labels[f"more_name:{key}"]):
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        # A child created under an ALREADY-VISIBLE parent is not shown
+        # automatically (the first build's rows inherit the hidden page and
+        # appear with it — a switch's rows do not, and neither do its labels,
+        # created under the just-shown button). Without this show() a group
+        # switch draws an empty list; found by the offscreen capture, which
+        # photographs exactly what a user would get.
+        button.show()
 
     panel._more_group_keys = list(keys)
     # Size the inner widget to its content so the viewport scrolls when a

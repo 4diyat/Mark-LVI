@@ -119,7 +119,6 @@ SUBTITLE_KEYS = {
     "plugins": "ui.page.plugins.subtitle",        # "2 dari 5 plugin aktif"
     "tools": "ui.page.tools.subtitle",
     "access": "ui.page.access.subtitle",          # "Bahasa & gestur"
-    "security": "ui.page.security.subtitle",      # "Tiga tingkat risiko"
     "health": "ui.page.health.subtitle",          # "Kondisi aplikasi"
     "help": "ui.page.help.subtitle",
     "consent": "ui.page.consent.subtitle",

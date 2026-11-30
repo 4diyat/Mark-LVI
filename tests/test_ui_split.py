@@ -184,10 +184,6 @@ def test_the_package_has_exactly_the_mockup_modules():
         # when that file crossed the ceiling. It holds the painting arithmetic
         # the admin pages share; it is not page logic.
         "pages_paint_util.py",
-        # Board 14's painter, split out of `pages_paint` at the ceiling for the
-        # same reason: the artboard's AKTIVITAS GERBANG rows read the audit log
-        # the execution gate writes, and that painter is the only one that does.
-        "pages_security.py",
         # The plugin permission gate: the artboard's small dark sheet (risk
         # pill, one card per permission, Batal/Aktifkan) that replaced the
         # QMessageBox when the redesign reached the plugins page.
