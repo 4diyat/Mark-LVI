@@ -25,8 +25,12 @@ bertahap di PR #104, satu artboard per commit dengan fidelity terhadap JPG
     kolom di desktop workspace (nav "Beranda Widget"), pintu bar perintah
     sungguhan, omit rule ditegakkan (Rumah pintar, Email penting, Hologram,
     Dikte, saran proaktif, verifikasi wajah TIDAK digambar);
-  - sisanya BELUM dimulai; urutan berikut: 10 Mode Fokus + 11 Atur Widget
-    → 04 Verifikasi & Izin → 03/05/06/07 → 01 Suara+Gestur → 08 Hologram.
+  - artboard-10 + 11 (Mode Fokus + Atur Widget) — SELESAI (`e72a99f`):
+    layar bersih (sidebar menyingsing), dock 4 widget riil + Sembunyikan
+    semua, parser kata kunci prototipe (artboard-13) yang MENOLAK widget
+    omit SECARA NAMA, editor preset/saklar/drag-out/sembunyi-otomatis;
+  - sisanya BELUM dimulai; urutan berikut: 04 Verifikasi & Izin
+    → 03/05/06/07 → 01 Suara+Gestur → 08 Hologram.
 Generasi-1 (`design/redesign/`, artboard-*.png, §3–§4 REKOMENDASI-REDESIGN.md
 versi lama) tetap hidup di aplikasi sampai tiap permukaan di-skin ulang.
 
