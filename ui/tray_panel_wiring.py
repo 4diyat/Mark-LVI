@@ -473,7 +473,7 @@ def actions_for(shell: "AmbientShell") -> dict:
     handler — a missing key is a control that does nothing, and the panel
     reports it, but the report is not a substitute for the wiring existing.
     """
-    from ui import pages_actions, plugin_panel
+    from ui import pages_actions, pages_hand_actions, plugin_panel
     from core import undo as undo_core
 
     return {
@@ -515,6 +515,7 @@ def actions_for(shell: "AmbientShell") -> dict:
         "contrast_set": lambda level: pages_actions.contrast_set(shell, level),
         "motion_toggle": lambda: pages_actions.motion_toggle(shell),
         "gesture_rebind": lambda i: pages_actions.gesture_rebind(shell, i),
+        "hand_cycle": lambda key: pages_hand_actions.run(shell, key),
         "install_mode": lambda index: pages_actions.install_mode(shell, index),
         "voice_auth_toggle": lambda on: pages_actions.voice_auth_toggle(shell, on),
         "voice_auth_enroll": lambda: pages_actions.voice_auth_enroll(shell),

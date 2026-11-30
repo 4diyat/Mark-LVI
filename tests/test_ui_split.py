@@ -149,7 +149,7 @@ def test_the_package_has_exactly_the_mockup_modules():
         "desktop_voice_card.py",
         "pages_build.py", "pages_paint.py", "pages_memory.py",
         "pages_memory_actions.py", "pages_people.py", "pages_admin.py",
-        "pages_more.py", "pages_actions.py",
+        "pages_more.py", "pages_actions.py", "pages_hand_actions.py",
         # NOT A MOCKUP MODULE — a table that outgrew its page. Board 16 draws
         # fifteen plugin names a person reads; the mapping from module id to
         # catalogue key is fifteen lines of lookup, and putting it in
@@ -214,6 +214,14 @@ def test_the_package_has_exactly_the_mockup_modules():
         # The ask bar, extracted from main_surface so the surface stays under
         # its ceiling; the SAME bar serves both modes of the dual-mode design.
         "ask_bar.py",
+        # Generation-2, board 30: the hand-status page and its painter module
+        # (pages_paint sits exactly at its ceiling; tray_paint resolves there
+        # as the sanctioned second home), the state/fade logic the overlay's
+        # painter consumes, and the first gen-2 token module.
+        "hand_display.py",
+        "pages_hand.py",
+        "pages_hand_paint.py",
+        "style2.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

@@ -28,8 +28,8 @@ def test_group_pages_returns_the_pages_in_that_group():
     assert ingat == ["memory", "memory_one", "routines", "tools", "help"]
 
 
-def test_the_recognise_group_holds_gestures_and_consent():
-    assert group_pages(GROUP_KENALI) == ["gestures", "consent"]
+def test_the_recognise_group_holds_gestures_hand_status_and_consent():
+    assert group_pages(GROUP_KENALI) == ["gestures", "hand", "consent"]
 
 
 def test_the_configure_group_holds_the_settings():

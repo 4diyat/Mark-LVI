@@ -135,6 +135,7 @@ _PAGE_PAINTERS = {
     "routines": "paint_routines",
     "tools": "paint_tools",
     "gestures": "paint_gestures",
+    "hand": "paint_hand",
     "consent": "paint_consent",
     "help": "paint_help",
     "security": "paint_security",
@@ -164,6 +165,11 @@ def paint_board_pages(panel, snap) -> None:
     if not attr:
         return
     painter = getattr(pages_paint, attr, None)
+    if painter is None:
+        # The generation-2 pages paint from their own module (pages_paint sits
+        # at its ceiling); the table stays one list, the resolution has two homes.
+        from ui import pages_hand_paint
+        painter = getattr(pages_hand_paint, attr, None)
     if painter is None:
         panel._note(f"no painter for page {name!r}")
         return
@@ -388,6 +394,15 @@ def show_page(panel) -> None:
                 widget.setVisible(True)
                 widget.raise_()
         panel._labels["held"].raise_()
+    else:
+        # The nav icons are LABELS beside their buttons, not the buttons:
+        # hiding the buttons alone left the icons floating over every board
+        # page's cards. The icons belong to the main page; away from it they
+        # go with it.
+        for key in (f"nav_icon:{n}" for n in NAV_ORDER):
+            widget = panel._labels.get(key)
+            if widget is not None:
+                widget.setVisible(False)
     back = panel._buttons.get("panel_back")
     close = panel._buttons.get("panel_close")
     if back is not None:

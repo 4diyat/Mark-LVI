@@ -122,19 +122,42 @@ def _paint_camera(painter, overlay) -> None:
     if image is not None and overlay._camera_available:
         painter.drawImage(image_rect, image)
     points = getattr(overlay, '_gesture_points', ())
+    # The generation-2 hand-display rules: the style setting decides WHAT is
+    # drawn (full skeleton / cursor dot / nothing), the fade decides HOW MUCH
+    # of it survives a hand that just left the frame. The camera tile above —
+    # preview and chip — is the always-visible indicator and is drawn
+    # regardless; gestures consume the same samples whatever is drawn here.
+    from ui import hand_display
     if (overlay._camera_available and not overlay.gestures_paused
-            and getattr(overlay, '_has_hand', False) and len(points) == 21):
-        positions = [QPointF(x + 8 + px * (w - 16), y + 27 + py * 86) for px, py in points]
+            and hand_display.hand_visible(overlay) and len(points) == 21):
+        alpha = hand_display.hand_alpha(overlay)
+        style = hand_display.hand_style()
         cyan = QColor('#68c9ff')
-        pen = QPen(cyan, 1.5); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        for a, b in ((0,1),(1,2),(2,3),(3,4),(0,5),(5,6),(6,7),(7,8),
-                     (5,9),(9,10),(10,11),(11,12),(9,13),(13,14),(14,15),(15,16),
-                     (13,17),(17,18),(18,19),(19,20),(17,0)):
-            painter.drawLine(positions[a], positions[b])
-        painter.setBrush(cyan)
-        for point in positions:
-            painter.drawEllipse(point, 2.5, 2.5)
+        painter.setOpacity(max(0.0, min(1.0, alpha)))
+        if style == 'dot':
+            hand = getattr(overlay, '_hand', None)
+            if hand is not None:
+                dot = QPointF(x + 8 + hand.x * (w - 16), y + 27 + hand.y * 86)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(cyan)
+                painter.drawEllipse(dot, 3.0, 3.0)
+                if bool(getattr(hand, 'pinch', False)):
+                    ring = QColor(cyan); ring.setAlpha(110)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.setPen(QPen(ring, 1.5))
+                    painter.drawEllipse(dot, 8.0, 8.0)
+        else:
+            positions = [QPointF(x + 8 + px * (w - 16), y + 27 + py * 86) for px, py in points]
+            pen = QPen(cyan, 1.5); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            for a, b in ((0,1),(1,2),(2,3),(3,4),(0,5),(5,6),(6,7),(7,8),
+                         (5,9),(9,10),(10,11),(11,12),(9,13),(13,14),(14,15),(15,16),
+                         (13,17),(17,18),(18,19),(19,20),(17,0)):
+                painter.drawLine(positions[a], positions[b])
+            painter.setBrush(cyan)
+            for point in positions:
+                painter.drawEllipse(point, 2.5, 2.5)
+        painter.setOpacity(1.0)
     # Board 21's privacy chip, drawn as the tile's own sentence: the capture
     # pipeline keeps frames in memory and drops them; nothing is written or
     # sent, and the tile says so where the camera is.

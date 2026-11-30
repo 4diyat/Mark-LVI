@@ -21,6 +21,32 @@ import time
 
 from core import camera_lease
 
+# The pinch threshold, as a ratio of palm size. The generation-2 settings page
+# ("Status Tangan + Pengaturan") cycles it; the SAVED MODE is the store, this
+# module's cache is what the per-frame measurement reads — a camera loop must
+# not open a config file every frame. `reload_sensitivity()` invalidates the
+# cache after a save.
+_PINCH_RATIO = None
+_DEFAULT_PINCH_RATIO = .38
+
+
+def pinch_ratio() -> float:
+    global _PINCH_RATIO
+    if _PINCH_RATIO is None:
+        try:
+            from memory.config_manager import get_hand_pinch_ratio
+            _PINCH_RATIO = float(get_hand_pinch_ratio())
+        except Exception as exc:  # noqa: BLE001 — a config failure is the default
+            print(f'[JARVIS] pinch sensitivity not read — {type(exc).__name__}: {exc}')
+            _PINCH_RATIO = _DEFAULT_PINCH_RATIO
+    return _PINCH_RATIO
+
+
+def reload_sensitivity() -> None:
+    """Drop the cached ratio so the next sample reads the saved one."""
+    global _PINCH_RATIO
+    _PINCH_RATIO = None
+
 
 def _hand_measurement(points):
     """Convert landmarks to pointer, pose and pinch distance relative to the palm."""
@@ -31,7 +57,7 @@ def _hand_measurement(points):
     distance = math.hypot(points[4].x - x, points[4].y - y)
     if not all(math.isfinite(v) for v in (palm, x, y, distance)) or palm < .025:
         return None
-    pinch = distance < palm * .38
+    pinch = distance < palm * pinch_ratio()
     scroll = (not pinch and points[8].y < points[6].y and points[12].y < points[10].y
               and points[16].y > points[14].y and points[20].y > points[18].y)
     # A bent-finger pose, deliberately distinct from pinch and two-finger scroll.

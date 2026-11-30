@@ -106,7 +106,7 @@ def test_every_registered_page_has_a_builder_and_a_painter():
     from ui.page_registry import PAGE_KEYS
 
     # `page_keys()` includes "more" — it is built like any other page. The
-    # registry's PAGE_KEYS is the thirteen the more-list LINKS to, and a row that
+    # registry's PAGE_KEYS is the pages the more-list LINKS to, and a row that
     # opened the list you are already on would be a row that does nothing.
     built = set(pages_build.page_keys()) - {"more"}
     assert built == set(PAGE_KEYS), (
@@ -115,6 +115,11 @@ def test_every_registered_page_has_a_builder_and_a_painter():
 
     painters = {name for name in dir(pages_paint)
                 if name.startswith("paint_") and callable(getattr(pages_paint, name))}
+    # The generation-2 pages paint from `pages_hand_paint` — `pages_paint` sits
+    # exactly at its ceiling, and `tray_paint` resolves there as a fallback.
+    from ui import pages_hand_paint
+    painters |= {name for name in dir(pages_hand_paint)
+                 if name.startswith("paint_") and callable(getattr(pages_hand_paint, name))}
     from ui.tray_paint import _PAGE_PAINTERS
 
     for key in PAGE_KEYS:

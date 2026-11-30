@@ -125,6 +125,7 @@ SUBTITLE_KEYS = {
     "consent": "ui.page.consent.subtitle",
     "memory_one": "ui.page.memory_one.subtitle",
     "gestures": "ui.page.gestures.subtitle",
+    "hand": "ui.page.hand.subtitle",
     "brand": "ui.page.brand.subtitle",
     "installer": "ui.page.installer.subtitle",
 }
