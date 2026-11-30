@@ -35,7 +35,7 @@ assert open_main(shell) and voice_wiring.start_voice_overlay(shell)
 feed = shell._hand_feed; feed._controller = Controller()
 overlay = shell._voice_overlay
 assert not feed._started and not overlay.active
-shell.set_state('LISTENING'); shell._main_surface.voice_mode_button.click(); app.processEvents()
+shell.set_state('LISTENING'); assert voice_wiring.activate_voice_mode(shell); app.processEvents()
 assert overlay.active and not feed._started
 start, pause = overlay._gesture_buttons
 assert start.isVisible() and not pause.isEnabled()

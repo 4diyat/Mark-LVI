@@ -370,6 +370,25 @@ def save_hud_style(style: str) -> None:
     _save_flag("hud_style", s if s in HUD_STYLES else "orb")
 
 
+# ── Desktop mode ────────────────────────────────────────────────────────────
+# WHICH STATE THE DESKTOP OPENS IN: typing (chat) or speaking (voice). The
+# desktop surface is ONE window with two modes (the dual-mode redesign); this
+# remembers which one the user last chose, so a boot can restore it. Restoring
+# is still gated on readiness — a saved "voice" only applies once the session
+# is connected and the microphone is unmuted, never as a surprise.
+DESKTOP_MODES = ("chat", "voice")
+
+
+def get_desktop_mode() -> str:
+    v = str(load_api_keys().get("desktop_mode", "chat")).strip().lower()
+    return v if v in DESKTOP_MODES else "chat"
+
+
+def save_desktop_mode(mode: str) -> None:
+    s = str(mode or "").strip().lower()
+    _save_flag("desktop_mode", s if s in DESKTOP_MODES else "chat")
+
+
 # ── Interface mode ───────────────────────────────────────────────────────────
 # HOW MUCH OF THE SCREEN JARVIS TAKES.
 #

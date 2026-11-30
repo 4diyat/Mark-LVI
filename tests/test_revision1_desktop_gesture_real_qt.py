@@ -43,7 +43,7 @@ assert open_main(shell) and voice_wiring.start_voice_overlay(shell)
 feed = shell._hand_feed; feed._controller = Controller(); feed._bridge = Bridge()
 shell._pause_hotkey = Hotkey()
 overlay = shell._voice_overlay
-shell.set_state('LISTENING'); shell._main_surface.voice_mode_button.click(); app.processEvents()
+shell.set_state('LISTENING'); assert voice_wiring.activate_voice_mode(shell); app.processEvents()
 QTest.mouseClick(overlay._gesture_buttons[0], Qt.MouseButton.LeftButton); QTest.qWait(100)
 assert feed._started and not feed.bridge.enabled
 assert overlay._desktop_button.isEnabled()
@@ -69,7 +69,7 @@ assert voice_wiring.toggle_gestures(shell)
 feed.poll(); assert feed.bridge.samples[-1][0] is None
 assert not voice_wiring.toggle_gestures(shell)
 # Reopening voice mode provides a direct stop, without disabling tracking there.
-shell._main_surface.voice_mode_button.click(); app.processEvents()
+assert voice_wiring.activate_voice_mode(shell); app.processEvents()
 assert overlay.active and 'Matikan' in overlay._desktop_button.text()
 QTest.mouseClick(overlay._desktop_button, Qt.MouseButton.LeftButton); app.processEvents()
 assert not feed.bridge.enabled and not feed._voice_desktop_control and feed._started
