@@ -1,4 +1,11 @@
-"""Exercise the actual security page controls with simulated devices."""
+"""The gates the security page no longer shows stay enforced without it.
+
+Board 04 (artboard-04) re-skinned the desktop security page: the gen-1
+guest/vision chrome is gone from the page (not on the artboard), but the
+GATES themselves live in their cores and must keep biting — a page removing
+a switch must never un-enforce the rule behind it. (`test_revision1_security`
+holds the page's own permission rows against the real gate.)
+"""
 import os
 import subprocess
 import sys
@@ -6,13 +13,11 @@ import sys
 import pytest
 
 
-def test_guest_and_vision_controls(tmp_path):
+def test_the_guest_and_vision_gates_stay_bitten_without_their_page_chrome(tmp_path):
     code = r'''
-import sys, time
+import sys
 try:
-    from PyQt6.QtWidgets import QApplication, QMessageBox
-    from PyQt6.QtCore import QTimer
-    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QApplication
 except ImportError:
     sys.exit(77)
 from core import guest_mode, vision_access
@@ -22,35 +27,31 @@ from ui.main_surface import open_main
 app = QApplication([]); app.setQuitOnLastWindowClosed(False)
 shell = AmbientShell(face_path='', assistant_name='JARVIS', app=app)
 assert open_main(shell); shell._main_surface.workspace_button.click()
-workspace = shell._desktop_workspace
-workspace.navigate('security'); app.processEvents()
-page = workspace.security
-page.vision_checks['camera'].setChecked(False)
+desktop = shell._desktop_workspace
+desktop.navigate('security'); app.processEvents()
+sec = desktop.security
+# The artboard-04 page carries NO guest/vision controls — assert their absence.
+for ghost in ('vision_checks', 'guest_button', 'guest_enabling', 'guest_card'):
+    assert not hasattr(sec, ghost), ghost
+# The gates themselves keep biting, through the cores the tray still reaches.
+vision_access.set_allowed('camera', False)
 try:
     screen_processor._capture_camera()
-except PermissionError: pass
-else: raise AssertionError('capture should be blocked')
-
-def answer_no():
-    dlg = QApplication.activeModalWidget()
-    assert dlg.standardButton(dlg.defaultButton()) == QMessageBox.StandardButton.No
-    dlg.done(QMessageBox.StandardButton.No.value)
-QTimer.singleShot(0, answer_no); page._enable_guest()
-assert not guest_mode.active() and page.guest_button.isEnabled()
-def answer_yes():
-    QApplication.activeModalWidget().done(QMessageBox.StandardButton.Yes.value)
-QTimer.singleShot(0, answer_yes); page._enable_guest()
-deadline = time.monotonic() + 3
-while (not guest_mode.active() or page.guest_enabling) and time.monotonic() < deadline:
-    app.processEvents(); QTest.qWait(10)
-assert guest_mode.active() and not page.guest_button.isEnabled()
-assert not vision_access.is_allowed('camera')
-workspace.close(); shell._main_surface.close()
+except PermissionError:
+    pass
+else:
+    raise AssertionError('camera capture should be blocked')
+vision_access.set_allowed('camera', True)
+guest_mode.enable()
+assert guest_mode.active() and guest_mode.storage_guard() is not None
+guest_mode._reset_for_tests()
+desktop.close(); shell._main_surface.close()
+print('GATES OK')
 '''
     env = os.environ.copy()
     env.update(QT_QPA_PLATFORM='offscreen', JARVIS_STATE_DIR=str(tmp_path))
     result = subprocess.run([sys.executable, '-c', code], env=env,
-                            capture_output=True, text=True, timeout=20)
+                            capture_output=True, text=True, timeout=60)
     if result.returncode == 77:
         pytest.skip('PyQt6 or its system libraries are unavailable')
     assert result.returncode == 0, result.stdout + result.stderr

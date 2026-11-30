@@ -173,7 +173,7 @@ class DesktopWorkspace:
         from ui.desktop_welcome import WelcomePage
         self.history = HistoryPage(self.window)
         self.memory = MemoryPage(self.window)
-        self.security = SecurityPage(self.shell, self.window, lambda: self.navigate('memory'))
+        self.security = SecurityPage(self.shell, self.window)
         self.routines = RoutinesPage(self.window)
         self.tools = ToolsPage(self._tool_draft, self.open_chat)
         self.settings = SettingsPage(self.shell)

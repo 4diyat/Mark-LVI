@@ -236,6 +236,10 @@ def test_the_package_has_exactly_the_mockup_modules():
         "widget_prefs.py",
         "widget_focus.py",
         "widget_prefs_page.py",
+        # Generation-2, board 04: the Verifikasi & Izin page. security_data is
+        # the page's pure reader (voice gate, the gate's real session policy,
+        # the audit log); desktop_security is the re-skinned artboard-04 page.
+        "security_data.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

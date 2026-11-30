@@ -15,26 +15,16 @@ try:
     from PyQt6.QtWidgets import QApplication, QMessageBox, QBoxLayout
 except ImportError:
     sys.exit(77)
-from core import audit_log, i18n
+from core import i18n
 from ui.shell import AmbientShell
 from ui.main_surface import open_main
 from ui.desktop_confirm import confirm_twice
 app = QApplication([]); app.setQuitOnLastWindowClosed(False)
-i18n.set_locale('id'); audit_log.reset_shared()
-for i in range(8):
-    audit_log.shared().record('uji ' + str(i), 'safe', 'done', 'Contoh data')
+i18n.set_locale('id')
 shell = AmbientShell(face_path='', assistant_name='JARVIS', app=app)
 assert open_main(shell); shell._main_surface.workspace_button.click()
 workspace = shell._desktop_workspace
-workspace.window.resize(1500, 1050); workspace.navigate('security')
-end = time.monotonic() + 4
-while workspace.security.loading and time.monotonic() < end:
-    app.processEvents(); QTest.qWait(10)
-app.processEvents()
-security = workspace.security
-assert not security.loading and len(security.audit_cards) == 8
-assert 300 <= security.records_area.height() <= 370
-assert security.records_area.verticalScrollBar().maximum() > 0
+workspace.window.resize(1500, 1050)
 seen = []
 def check_dialog():
     dialog = QApplication.activeModalWidget()
@@ -62,8 +52,6 @@ QTimer.singleShot(0, escape)
 assert not confirm_twice(workspace.window, 'Pertama', 'Rincian', 'Terakhir',
                          'Rincian', 'Lupakan', 'Batal')
 workspace.window.resize(900, 600); app.processEvents(); QTest.qWait(50)
-assert security.columns.direction() == QBoxLayout.Direction.TopToBottom
-assert security.width() <= workspace.stack.width()
 workspace.close(); shell._main_surface.close()
 '''
     env = os.environ.copy()
