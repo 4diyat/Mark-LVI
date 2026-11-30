@@ -121,6 +121,10 @@ def test_the_two_locales_are_not_the_same_file():
         # and are the reason the tolerance below is 2 and not 0.
         "ui.page.plugins.row",      # "{version} · {trust}" — see above
         "ui.page.plugins.row.version_only",   # "{version}" — one substitution, no words
+        # Board 09's agenda heading. "Agenda" is a standard Indonesian word
+        # (KBBI) spelled exactly like the English one — the card title is the
+        # same word both locales show.
+        "ui.beranda.agenda.title",
         # Board 15's second language slot. `b15()` draws "English" — the word
         # Indonesian uses for the language, and the same word English uses. The
         # sibling slot is NOT identical: id says "Indonesia", en says

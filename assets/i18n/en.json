@@ -1384,5 +1384,21 @@
   "ui.page.hand.privacy.camera": "The camera indicator always shows",
   "ui.page.hand.privacy.local": "Video is processed on the device",
   "ui.page.hand.privacy.record": "Store gesture recordings",
-  "ui.page.hand.privacy.off": "Off"
+  "ui.page.hand.privacy.off": "Off",
+  "ui.beranda.title": "Widget home",
+  "ui.beranda.command_door": "Open the command bar (Ctrl + K)",
+  "ui.beranda.centre_note": "Commands are typed in the bar; the widgets here only read real state.",
+  "ui.beranda.briefing.title": "Morning brief",
+  "ui.beranda.briefing.on": "On — the session reads the summary on arrival.",
+  "ui.beranda.briefing.off": "Off — enable it from the morning-brief plugin.",
+  "ui.beranda.agenda.title": "Agenda",
+  "ui.beranda.agenda.empty": "No routines yet — add one on the Routines page.",
+  "ui.beranda.devices.title": "Devices",
+  "ui.beranda.devices.state": "No connected devices yet. The dashboard server issues pairing codes when active.",
+  "ui.beranda.diagnostics.title": "System diagnostics",
+  "ui.beranda.diagnostics.note": "CPU and RAM are read from this device. Rows that are not measured do not show.",
+  "ui.beranda.diagnostics.battery": "Battery",
+  "ui.beranda.security.title": "Security",
+  "ui.beranda.security.voice": "Voiceprint",
+  "ui.beranda.security.payments": "Payments"
 }

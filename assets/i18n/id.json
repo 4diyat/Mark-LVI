@@ -1384,5 +1384,21 @@
   "ui.page.hand.privacy.camera": "Indikator kamera selalu tampil",
   "ui.page.hand.privacy.local": "Proses video di perangkat",
   "ui.page.hand.privacy.record": "Simpan rekaman gestur",
-  "ui.page.hand.privacy.off": "Mati"
+  "ui.page.hand.privacy.off": "Mati",
+  "ui.beranda.title": "Beranda Widget",
+  "ui.beranda.command_door": "Buka bar perintah (Ctrl + K)",
+  "ui.beranda.centre_note": "Perintah diketik di bar; widget di sini hanya membaca keadaan nyata.",
+  "ui.beranda.briefing.title": "Briefing pagi",
+  "ui.beranda.briefing.on": "Aktif — ringkasan dibacakan sesi saat masuk.",
+  "ui.beranda.briefing.off": "Mati — diaktifkan dari plugin morning brief.",
+  "ui.beranda.agenda.title": "Agenda",
+  "ui.beranda.agenda.empty": "Belum ada rutinitas — tambahkan di halaman Rutinitas.",
+  "ui.beranda.devices.title": "Perangkat",
+  "ui.beranda.devices.state": "Belum ada perangkat terhubung. Kode pairing diterbitkan oleh server dasbor saat aktif.",
+  "ui.beranda.diagnostics.title": "Diagnostik sistem",
+  "ui.beranda.diagnostics.note": "CPU dan RAM dibaca dari perangkat ini. Baris yang tidak terukur tidak tampil.",
+  "ui.beranda.diagnostics.battery": "Baterai",
+  "ui.beranda.security.title": "Keamanan",
+  "ui.beranda.security.voice": "Sidik suara",
+  "ui.beranda.security.payments": "Pembayaran"
 }

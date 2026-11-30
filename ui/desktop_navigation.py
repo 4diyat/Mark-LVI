@@ -108,6 +108,7 @@ class DesktopWorkspace:
         self.buttons = {}
         specs = [
             ('dashboard', tr('Beranda', 'Home'), 'house', True),
+            ('beranda', tr('Beranda Widget', 'Widget home'), 'sparkles', True),
             ('chat', tr('Obrolan', 'Chat'), 'message-circle', True),
             ('modules', tr('Modul', 'Modules'), 'layout-grid', True),
             ('history', tr('Riwayat', 'History'), 'clock-3', True),
@@ -175,7 +176,9 @@ class DesktopWorkspace:
         self.tools = ToolsPage(self._tool_draft, self.open_chat)
         self.settings = SettingsPage(self.shell)
         self.welcome = WelcomePage(self.shell, lambda: self.navigate('dashboard'))
-        self.pages = {'dashboard': self._dashboard(), 'modules': self.modules,
+        from ui.widget_home import build as build_widget_home
+        self.beranda = build_widget_home(self)
+        self.pages = {'dashboard': self._dashboard(), 'beranda': self.beranda, 'modules': self.modules,
                       'history': self.history, 'memory': self.memory, 'security': self.security,
                       'routines': self.routines, 'tools': self.tools, 'settings': self.settings, 'welcome': self.welcome}
         # R11: each page assembles its own three-band frame (fixed head, scrolling
@@ -276,6 +279,9 @@ class DesktopWorkspace:
         self.cpu.set_value(cpu)
         self.ram.set_value(ram)
         self.modules.update_values(cpu, ram)
+        beranda = getattr(self, 'beranda', None)
+        if beranda is not None and hasattr(beranda, 'update_metrics'):
+            beranda.update_metrics(cpu, ram)
 
     def current_page(self):
         return tuple(self.pages)[self.stack.currentIndex()]
@@ -294,6 +300,10 @@ class DesktopWorkspace:
         self.stack.setCurrentIndex(tuple(self.pages).index(page))
         if page in ('history', 'memory', 'security', 'routines', 'settings'):
             self.pages[page].refresh()
+        if page == 'beranda':
+            # The widget home's cards read their stores on arrival - an agenda
+            # read only at build time would still be the truth of that moment.
+            self.beranda.refresh()
         for key, button in self.buttons.items():
             button.setChecked(key == page)
         self._update_back_button()
@@ -307,6 +317,8 @@ class DesktopWorkspace:
         self.stack.setCurrentIndex(tuple(self.pages).index(page))
         if page in ('history', 'memory', 'security', 'routines', 'settings'):
             self.pages[page].refresh()
+        if page == 'beranda':
+            self.beranda.refresh()
         for key, button in self.buttons.items():
             button.setChecked(key == page)
         self._update_back_button()

@@ -222,6 +222,12 @@ def test_the_package_has_exactly_the_mockup_modules():
         "pages_hand.py",
         "pages_hand_paint.py",
         "style2.py",
+        # Generation-2, board 09: the Beranda Widget dashboard. widget_data is
+        # the page's one reader of truth (pure, importable without Qt, and it
+        # names the OMITTED widgets); widget_home builds the three-column
+        # page from those readers and the gen-2 tokens.
+        "widget_data.py",
+        "widget_home.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

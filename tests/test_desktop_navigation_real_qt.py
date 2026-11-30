@@ -27,7 +27,7 @@ home.workspace_button.click(); app.processEvents()
 desktop = shell._desktop_workspace
 assert desktop.window.isVisible() and not home.window.isVisible()
 assert desktop.current_page() == 'dashboard'
-assert set(desktop.buttons) == {'dashboard','chat','modules','history','memory','routines','tools','security','settings'}
+assert set(desktop.buttons) == {'dashboard','beranda','chat','modules','history','memory','routines','tools','security','settings'}
 assert desktop.buttons['history'].isEnabled() and desktop.buttons['memory'].isEnabled()
 assert desktop.buttons['security'].isEnabled()
 assert desktop.buttons['routines'].isEnabled()
