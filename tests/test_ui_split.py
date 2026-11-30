@@ -228,6 +228,14 @@ def test_the_package_has_exactly_the_mockup_modules():
         # page from those readers and the gen-2 tokens.
         "widget_data.py",
         "widget_home.py",
+        # Generation-2, boards 10 & 11: the focus screen and its editor.
+        # widget_command is the keyword parser (pure), widget_prefs the
+        # preset/switch/autohide truth (pure), widget_focus the clean-screen
+        # page, widget_prefs_page the editor with the real drag-out.
+        "widget_command.py",
+        "widget_prefs.py",
+        "widget_focus.py",
+        "widget_prefs_page.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

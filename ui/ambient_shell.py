@@ -272,12 +272,20 @@ def toggle_command_bar(shell: "JarvisUI") -> None:
 def _make_live_command_bar(shell):
     from ui.command_bar import CommandBar
     def submit(text):
+        # The widget parser answers first: a line it claims never reaches the
+        # session (see ui/widget_command). None falls through to the session.
+        from ui import widget_command
+        claimed = widget_command.intercept(shell, text)
+        if claimed is not None:
+            return claimed
         callback = getattr(shell, 'on_text_command', None)
         return callback(text) if callable(callback) else False
     def accepted(text):
         from ui.conversation_state import publish
         publish(shell, 'user', text)
-    return CommandBar(on_submit=submit, asynchronous=True, on_sent=accepted)
+    bar = CommandBar(on_submit=submit, asynchronous=True, on_sent=accepted)
+    bar._shell = shell   # command_bar_delivery.send asks for the widget branch
+    return bar
 
 
 def start_command_bar(shell: "JarvisUI") -> bool:

@@ -125,6 +125,12 @@ def test_the_two_locales_are_not_the_same_file():
         # (KBBI) spelled exactly like the English one — the card title is the
         # same word both locales show.
         "ui.beranda.agenda.title",
+        # Boards 10 & 11's widget names. "Briefing" is an Indonesian loanword
+        # (KBBI); "Email" and "Hologram" are loanwords the same way — the dock
+        # chip and the refusal name the widget identically in both locales.
+        "ui.fokus.names.briefing",
+        "ui.fokus.omitted.email",
+        "ui.fokus.omitted.hologram",
         # Board 15's second language slot. `b15()` draws "English" — the word
         # Indonesian uses for the language, and the same word English uses. The
         # sibling slot is NOT identical: id says "Indonesia", en says
