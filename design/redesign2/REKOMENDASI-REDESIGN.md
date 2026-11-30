@@ -18,7 +18,15 @@ HUD versi pertama tidak ada dalam PDF — sesuai keputusan lama, tidak diadopsi.
 Artboard 12 (prototipe) adalah spesifikasi perilaku parser kata kunci, bukan
 target visual.
 
-STATUS: spesifikasi terkunci dari percakapan; implementasi BELUM dimulai.
+STATUS: spesifikasi terkunci dari percakapan; implementasi berjalan
+bertahap di PR #104, satu artboard per commit dengan fidelity terhadap JPG
+  - artboard-02 (board 30, Perilaku Tampilan Tangan) — SELESAI (`bd30b52`);
+  - artboard-09 (Beranda Widget) — SELESAI (`19c7419`): dashboard tiga
+    kolom di desktop workspace (nav "Beranda Widget"), pintu bar perintah
+    sungguhan, omit rule ditegakkan (Rumah pintar, Email penting, Hologram,
+    Dikte, saran proaktif, verifikasi wajah TIDAK digambar);
+  - sisanya BELUM dimulai; urutan berikut: 10 Mode Fokus + 11 Atur Widget
+    → 04 Verifikasi & Izin → 03/05/06/07 → 01 Suara+Gestur → 08 Hologram.
 Generasi-1 (`design/redesign/`, artboard-*.png, §3–§4 REKOMENDASI-REDESIGN.md
 versi lama) tetap hidup di aplikasi sampai tiap permukaan di-skin ulang.
 
