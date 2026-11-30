@@ -29,8 +29,13 @@ bertahap di PR #104, satu artboard per commit dengan fidelity terhadap JPG
     layar bersih (sidebar menyingsing), dock 4 widget riil + Sembunyikan
     semua, parser kata kunci prototipe (artboard-13) yang MENOLAK widget
     omit SECARA NAMA, editor preset/saklar/drag-out/sembunyi-otomatis;
-  - sisanya BELUM dimulai; urutan berikut: 04 Verifikasi & Izin
-    → 03/05/06/07 → 01 Suara+Gestur → 08 Hologram.
+  - artboard-04 (Verifikasi & Izin) — SELESAI (`b127a74`): halaman keamanan
+    desktop di-skin ulang — kartu identitas (ring + pill Sidik suara TANPA
+    wajah), Izin akses = kebijakan gerbang nyata, Log aktivitas = audit
+    log sungguhan tanpa sumber buatan; chrome gen-1 (ekspor/tamu/vision)
+    dibuang dari halaman, gerbangnya tetap dijaga tes;
+  - sisanya BELUM dimulai; urutan berikut: 03 Pusat Kendali / 05 Briefing
+    / 06 Dikte / 07 Perangkat → 01 Suara+Gestur → 08 Hologram.
 Generasi-1 (`design/redesign/`, artboard-*.png, §3–§4 REKOMENDASI-REDESIGN.md
 versi lama) tetap hidup di aplikasi sampai tiap permukaan di-skin ulang.
 
