@@ -131,6 +131,12 @@ def test_the_two_locales_are_not_the_same_file():
         "ui.briefing.at",
         # Board 03's gauge caption. "CPU" is an acronym no locale translates.
         "ui.kendali.diag.cpu",
+        # Board 08's parser sample. The parser matches Indonesian keywords in
+        # every locale, so the sentence fed to it is the same string twice.
+        "ui.hologram.command.sample",
+        # Board 01's measured-rate token. "{fps} fps" — the unit has no
+        # Indonesian spelling; the number is the substitution.
+        "ui.gestur.pill.fps",
         # Boards 10 & 11's widget names. "Briefing" is an Indonesian loanword
         # (KBBI); "Email" and "Hologram" are loanwords the same way — the dock
         # chip and the refusal name the widget identically in both locales.

@@ -253,6 +253,13 @@ def test_the_package_has_exactly_the_mockup_modules():
         # level — no new readers, no duplicated controls.
         "desktop_control.py",
         "desktop_dictation.py",
+        # Generation-2, boards 01 & 08: the voice-and-gesture stage and the
+        # hologram page. The stage paints the overlay's OWN landmarks under
+        # the same display rules and boards 21's legend; the hologram page is
+        # the honest frame around a clean stage — the parser's real refusal,
+        # no invented cube.
+        "desktop_gesture.py",
+        "desktop_hologram.py",
     }
     present = {p.name for p in _modules()}
     assert present == expected, (

@@ -21,6 +21,13 @@ from __future__ import annotations
 
 from ui import voice_overlay as _model
 
+#: The 21-landmark hand skeleton's bones, as landmark-index pairs. ONE table:
+#: the overlay's tile paints it and the desktop's gen-2 stage paints the same
+#: hand, so the two surfaces cannot disagree about what a hand is.
+HAND_BONES = ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8),
+              (5, 9), (9, 10), (10, 11), (11, 12), (9, 13), (13, 14), (14, 15),
+              (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (17, 0))
+
 # ── board 6's tokens, from `ui/tokens.py` ──────────────────────────
 #
 # THE SHEET IS UNUSUAL HERE AND THE CODE HAD DRIFTED FROM IT. Board 6 is drawn
@@ -54,6 +61,7 @@ def _qt():
     """
     from PyQt6.QtCore import QPointF, QRectF, Qt
     from PyQt6.QtGui import QColor, QPen, QRadialGradient
+
 
     return QPointF, QRectF, Qt, QColor, QPen, QRadialGradient
 
@@ -150,9 +158,7 @@ def _paint_camera(painter, overlay) -> None:
             positions = [QPointF(x + 8 + px * (w - 16), y + 27 + py * 86) for px, py in points]
             pen = QPen(cyan, 1.5); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(pen)
-            for a, b in ((0,1),(1,2),(2,3),(3,4),(0,5),(5,6),(6,7),(7,8),
-                         (5,9),(9,10),(10,11),(11,12),(9,13),(13,14),(14,15),(15,16),
-                         (13,17),(17,18),(18,19),(19,20),(17,0)):
+            for a, b in HAND_BONES:
                 painter.drawLine(positions[a], positions[b])
             painter.setBrush(cyan)
             for point in positions:

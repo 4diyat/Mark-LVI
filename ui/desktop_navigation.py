@@ -114,6 +114,8 @@ class DesktopWorkspace:
             ('perangkat', tr('Perangkat', 'Devices'), 'smartphone', True),
             ('kendali', tr('Pusat kendali', 'Control centre'), 'gauge', True),
             ('dikte', tr('Dikte', 'Dictation'), 'mic', True),
+            ('gestur', tr('Suara + Gestur', 'Voice & gesture'), 'hand', True),
+            ('hologram', tr('Hologram 3D', '3D hologram'), 'box', True),
             ('chat', tr('Obrolan', 'Chat'), 'message-circle', True),
             ('modules', tr('Modul', 'Modules'), 'layout-grid', True),
             ('history', tr('Riwayat', 'History'), 'clock-3', True),
@@ -196,10 +198,15 @@ class DesktopWorkspace:
         self.kendali = ControlPage(self.shell, self.window)
         from ui.desktop_dictation import DictationPage
         self.dikte = DictationPage(self.shell, self.window)
+        from ui.desktop_gesture import GesturePage
+        self.gestur = GesturePage(self.shell, self.window)
+        from ui.desktop_hologram import HologramPage
+        self.hologram = HologramPage(self.shell, self.window)
         self.pages = {'dashboard': self._dashboard(), 'beranda': self.beranda,
                       'fokus': self.fokus, 'atur': self.atur, 'briefing': self.briefing,
                       'perangkat': self.perangkat, 'kendali': self.kendali,
-                      'dikte': self.dikte, 'modules': self.modules,
+                      'dikte': self.dikte, 'gestur': self.gestur,
+                      'hologram': self.hologram, 'modules': self.modules,
                       'history': self.history, 'memory': self.memory, 'security': self.security,
                       'routines': self.routines, 'tools': self.tools, 'settings': self.settings, 'welcome': self.welcome}
         # R11: each page assembles its own three-band frame (fixed head, scrolling
@@ -358,6 +365,10 @@ class DesktopWorkspace:
             self.kendali.refresh()
         if page == 'dikte':
             self.dikte.refresh()
+        if page == 'gestur':
+            self.gestur.refresh()
+        if page == 'hologram':
+            self.hologram.refresh()
         self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)
@@ -386,6 +397,10 @@ class DesktopWorkspace:
             self.kendali.refresh()
         if page == 'dikte':
             self.dikte.refresh()
+        if page == 'gestur':
+            self.gestur.refresh()
+        if page == 'hologram':
+            self.hologram.refresh()
         self._apply_chrome(page)
         for key, button in self.buttons.items():
             button.setChecked(key == page)

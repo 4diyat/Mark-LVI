@@ -13,9 +13,11 @@ def publish(shell, role, text):
     if rows is None:
         rows = []; shell._session_messages = rows
     rows.append(message); del rows[:-100]
-    # `_desktop_dictation` is board 06's dictation pad: the user's own words
-    # ARE the dictation, so it joins the same fan-out the other surfaces use.
-    for attr in ('_main_surface', '_panel', '_desktop_dictation'):
+    # `_desktop_dictation` is board 06's dictation pad, `_desktop_gesture` the
+    # stage's voice card and `_desktop_hologram` the command card: the user's
+    # own words reach all three, the same fan-out the other surfaces use.
+    for attr in ('_main_surface', '_panel', '_desktop_dictation',
+                 '_desktop_gesture', '_desktop_hologram'):
         surface = getattr(shell, attr, None)
         if surface is None:
             continue
