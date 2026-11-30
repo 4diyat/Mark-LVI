@@ -2,12 +2,21 @@
 
 Sumber: percakapan desain user dengan Claude
 (`https://claude.ai/share/e6be1ef8-fda9-401f-b4c8-d21cd717400c`, 2026-11-29).
-Canvas: `https://claude.ai/artifact/5ecSCa1SQDFjaCSVp8Q9pf` — **berada di balik
-login**; sumber HTML-nya belum bisa diambil. Dokumen ini menangkap SPESIFIKASI
-lengkap dari naskah percakapan (semua artboard dijelaskan Claude baris demi
-baris di sana). Artboard PNG masih MENUNGGU diekspor user ke folder ini —
-fidelity piksel baru bisa ditegakkan setelah itu; sampai saat itu, spesifikasi
-teks di bawah adalah acuan resmi generasi-2.
+Canvas: `https://claude.ai/artifact/5ecSCa1SQDFjaCSVp8Q9pf`.
+
+ARTBOARD SUDAH TIBA: user mengekspor canvas sebagai PDF 12 halaman; setiap
+halaman kini `design/redesign2/artboard-NN.jpg` (satu JPG per halaman, 960×600).
+PEMETAAN NOMOR (terverifikasi visual, 2026-11-30):
+    01 Suara + Gestur (organik)          07 Perangkat Terhubung
+    02 Perilaku Tampilan Tangan (board 30)   08 Hologram 3D · Dua Tangan
+    03 Pusat Kendali                     09 Beranda (Widget)
+    04 Verifikasi & Izin                 10 Mode Fokus
+    05 Briefing Pagi                     11 Atur Widget
+    06 Dikte & Kendali Suara             12 Prototipe Widget (interaktif)
+Fidelity piksel per artboard ditegakkan mulai sekarang. Artboard layar utama
+HUD versi pertama tidak ada dalam PDF — sesuai keputusan lama, tidak diadopsi.
+Artboard 12 (prototipe) adalah spesifikasi perilaku parser kata kunci, bukan
+target visual.
 
 STATUS: spesifikasi terkunci dari percakapan; implementasi BELUM dimulai.
 Generasi-1 (`design/redesign/`, artboard-*.png, §3–§4 REKOMENDASI-REDESIGN.md
