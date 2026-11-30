@@ -305,10 +305,15 @@ class HandFeed:
         """Hand one sample to the policy and let it decide. Never raises."""
         try:
             # A loss, pause or camera error must release any held button.
-            self._bridge.pump(sample, gesture_context(self._shell))
+            intent = self._bridge.pump(sample, gesture_context(self._shell))
         except Exception as exc:                    # noqa: BLE001
             _note(self._shell, f"gesture not delivered — "
                                f"{type(exc).__name__}: {exc}")
+            return
+        # Board 21: the overlay's feedback card names what the policy just
+        # delivered — the real intent, not a wish about targets.
+        from ui import voice_gesture_board
+        voice_gesture_board.report(self._shell, intent)
 
     def stop(self) -> None:
         """Stop the timer, let go of the mouse, then stop the camera.
@@ -342,6 +347,8 @@ class HandFeed:
                 overlay._gesture_points = ()
                 overlay.set_hand(None)
                 overlay.set_camera_available(False)
+                from ui.voice_gesture_board import clear as clear_board
+                clear_board(self._shell)
                 from ui.voice_gesture_controls import refresh
                 refresh(self._shell)
 
